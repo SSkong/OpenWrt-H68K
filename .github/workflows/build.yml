@@ -1,6 +1,6 @@
 name: Build OpenWrt
 
-# 纯净 OpenWrt 源码编译：官方 25.12 + SONiC fullcone 补丁 + H68K 设备支持补丁 + 35 个第三方源
+# 纯净 OpenWrt 源码编译：官方 25.12 + SONiC fullcone 补丁 + H68K 设备支持补丁 + 38 个第三方源
 # 第三方包清单见 scripts/fetch-packages.sh，启用项见 config/base.config 第三节
 # 本仓库只编译 H68K（h68k），设备参数见 config/devices.json
 # 内核改动仅限 fullcone 与 H68K 设备补丁

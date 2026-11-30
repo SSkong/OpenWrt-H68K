@@ -9,7 +9,7 @@
 - 官方 OpenWrt 25.12.x + LuCI（中文）
 - SONiC fullcone NAT 补丁：`patches/fullcone/`，由 `scripts/patch-fullcone.sh` 应用
 - H68K 设备支持补丁：`patches/h68k/`，由 `scripts/patch-h68k.sh` 应用（设备启动/网卡必需，不属于第三方包）
-- **35 个第三方源**，清单见 `scripts/fetch-packages.sh`，启用项见 `config/base.config` 第三节
+- **38 个第三方源**，清单见 `scripts/fetch-packages.sh`，启用项见 `config/base.config` 第三节
 - dae/daed 需要 BPF 宿主工具链（workflow 已配置）与内核 BTF 选项
 
 > **互斥提醒**：三套主题（aurora / argon / shadcn）会同时装进镜像，运行时只启用一套；
