@@ -1,0 +1,3 @@
+hinlink,opc-h68k-c-d-f-usb)
+	ucidef_set_led_netdev "wan" "WAN" "blue:wan" "eth0"
+	;;

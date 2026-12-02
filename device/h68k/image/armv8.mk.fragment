@@ -1,0 +1,20 @@
+# ---- HINLINK OPC-H68K c-d-f（2022~2023.4，四网口，USB3.0 版）----
+# 2×GMAC(RTL8211F) + 2×RTL8125B；无板载 WiFi（原厂留 M.2/PCIe 位）。
+# 存储口：无后缀 = SATA，-usb = 同一位置改成 USB3.0 —— RK3568 的 sata0 与
+# USB3.0 共用 combphy0（PHY_TYPE 二选一），故 DTS 里 &sata0 显式 disabled。
+# 网口：LAN = eth1 eth2 eth3 / WAN = eth0（老一代 WAN 焊在 gmac0 上）。
+# 适配来源：Beaverfffan/immortalwrt-hinlink（device/h68k/dts 为原样拷贝）。
+define Device/hinlink_h6xk_base
+  $(Device/rk3568)
+  DEVICE_VENDOR := HINLINK
+  DEVICE_PACKAGES := kmod-r8169 wpad-basic-mbedtls
+endef
+
+define Device/hinlink_opc-h68k-c-d-f-usb
+  $(Device/hinlink_h6xk_base)
+  DEVICE_MODEL := OPC-H68K c-d-f (2022~2023.4, USB3.0)
+  DEVICE_DTS := rk3568-hinlink-h68k-c-d-f-usb
+  UBOOT_DEVICE_NAME := hinlink-h68k-rk3568
+  DEVICE_PACKAGES += kmod-mt7921e kmod-usb3
+endef
+TARGET_DEVICES += hinlink_opc-h68k-c-d-f-usb

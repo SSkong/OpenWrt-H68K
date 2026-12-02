@@ -1,0 +1,4 @@
+	hinlink,opc-h68k-c-d-f-usb)
+		wan_mac=$(macaddr_generate_from_mmc_cid mmcblk0)
+		lan_mac=$(macaddr_add "$wan_mac" 1)
+		;;

@@ -23,7 +23,7 @@
 # feeds/luci/applications/luci-app-firewall/ 下），且必须在 `make download`
 # 之前（libnftnl 补丁改变了下载后要重新生成构建系统的行为）。
 #
-# 通用守卫（存在性 / CRLF / put）统一在 lib.sh，与 patch-h68k.sh 共用同一套。
+# 通用守卫（存在性 / CRLF / put）统一在 lib.sh，与 install-h68k.sh 共用同一套。
 set -uo pipefail
 . "$(cd "$(dirname "$0")" && pwd)/lib.sh"
 

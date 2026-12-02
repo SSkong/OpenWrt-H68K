@@ -11,7 +11,7 @@ name: Build OpenWrt
 #   scripts/lint-config.sh                              配置 lint
 #   scripts/fetch-packages.sh openwrt                   克隆第三方包
 #   scripts/patch-fullcone.sh openwrt patches/fullcone  fullcone 补丁
-#   scripts/patch-h68k.sh openwrt patches/h68k          H68K 设备补丁
+#   scripts/install-h68k.sh openwrt device/h68k         安装 H68K 设备适配（拷贝+合并，零自维护补丁）
 #   scripts/setup-device.sh openwrt h68k                默认 IP / 主机名
 #   scripts/check-packages.sh openwrt h68k              包是否真的进了 .config
 #   scripts/build.sh openwrt                            编译 + 失败定位
@@ -278,8 +278,10 @@ jobs:
           echo "源码 commit: $(git rev-parse --short HEAD)"
           echo "SRC_HASH=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: H68K 设备支持补丁
-        run: bash scripts/patch-h68k.sh openwrt "$PWD/patches/h68k"
+      - name: 安装 H68K 设备适配
+        # 适配内容原样来自 Beaverfffan/immortalwrt-hinlink 的 h68k-c-d-f-usb 档，
+        # 放在 device/h68k/；脚本只做拷贝与合并，不依赖任何自维护补丁。
+        run: bash scripts/install-h68k.sh openwrt "$PWD/device/h68k"
 
       - name: 更新 feeds
         run: |
