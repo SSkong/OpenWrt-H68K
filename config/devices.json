@@ -3,6 +3,6 @@
     "name": "h68k",
     "label": "H68K",
     "target": "rockchip/armv8",
-    "profile": "hinlink_h68k"
+    "profile": "hinlink_opc-h68k-c-d-f-usb"
   }
 ]

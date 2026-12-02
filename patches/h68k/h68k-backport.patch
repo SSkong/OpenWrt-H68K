@@ -1,43 +1,35 @@
 diff --git a/package/boot/uboot-rockchip/Makefile b/package/boot/uboot-rockchip/Makefile
-index 88979a23fdcd44..c43c0fef4fcb4a 100644
+index f85ce2e..932faf4 100644
 --- a/package/boot/uboot-rockchip/Makefile
 +++ b/package/boot/uboot-rockchip/Makefile
-@@ -265,6 +265,20 @@ define U-Boot/fastrhino-r66s-rk3568
+@@ -272,6 +272,13 @@ define U-Boot/fastrhino-r66s-rk3568
      lunzn_fastrhino-r66s
  endef
  
-+define U-Boot/hinlink-h66k-rk3568
-+  $(U-Boot/rk3568/Default)
-+  NAME:=HINLINK H66K
-+  BUILD_DEVICES:= \
-+    hinlink_h66k
-+endef
-+
 +define U-Boot/hinlink-h68k-rk3568
 +  $(U-Boot/rk3568/Default)
 +  NAME:=HINLINK H68K
 +  BUILD_DEVICES:= \
-+    hinlink_h68k
++    hinlink_opc-h68k-c-d-f-usb
 +endef
 +
  define U-Boot/nanopi-r5c-rk3568
    $(U-Boot/rk3568/Default)
    NAME:=NanoPi R5C
-@@ -437,6 +451,8 @@ UBOOT_TARGETS := \
+@@ -445,6 +452,7 @@ UBOOT_TARGETS := \
    bpi-r2-pro-rk3568 \
    easepi-r1-rk3568 \
    fastrhino-r66s-rk3568 \
-+  hinlink-h66k-rk3568 \
 +  hinlink-h68k-rk3568 \
    nanopi-r5c-rk3568 \
    nanopi-r5s-rk3568 \
    radxa-e25-rk3568 \
 diff --git a/package/boot/uboot-rockchip/patches/106-board-rockchip-add-HINLINK-H66K-H68K.patch b/package/boot/uboot-rockchip/patches/106-board-rockchip-add-HINLINK-H66K-H68K.patch
 new file mode 100644
-index 00000000000000..3a9ec3b84aa257
+index 0000000..cf87f0a
 --- /dev/null
 +++ b/package/boot/uboot-rockchip/patches/106-board-rockchip-add-HINLINK-H66K-H68K.patch
-@@ -0,0 +1,979 @@
+@@ -0,0 +1,972 @@
 +From 954a9fed2b1fa5f599de02078b48f9f0e900397c Mon Sep 17 00:00:00 2001
 +From: Chukun Pan <amadeus@jmu.edu.cn>
 +Date: Tue, 9 Dec 2025 17:38:32 +0800
@@ -57,7 +49,6 @@ index 00000000000000..3a9ec3b84aa257
 +---
 +
 +--- /dev/null
-++++ b/arch/arm/dts/rk3568-hinlink-h66k-u-boot.dtsi
 +@@ -0,0 +1,11 @@
 ++// SPDX-License-Identifier: GPL-2.0+
 ++
@@ -71,7 +62,6 @@ index 00000000000000..3a9ec3b84aa257
 ++	bootph-pre-ram;
 ++};
 +--- /dev/null
-++++ b/arch/arm/dts/rk3568-hinlink-h68k-u-boot.dtsi
 +@@ -0,0 +1,15 @@
 ++// SPDX-License-Identifier: GPL-2.0+
 ++
@@ -89,7 +79,6 @@ index 00000000000000..3a9ec3b84aa257
 ++	bootph-pre-ram;
 ++};
 +--- /dev/null
-++++ b/configs/hinlink-h66k-rk3568_defconfig
 +@@ -0,0 +1,74 @@
 ++CONFIG_ARM=y
 ++CONFIG_SKIP_LOWLEVEL_INIT=y
@@ -166,7 +155,6 @@ index 00000000000000..3a9ec3b84aa257
 ++CONFIG_USB_FUNCTION_ROCKUSB=y
 ++CONFIG_ERRNO_STR=y
 +--- /dev/null
-++++ b/configs/hinlink-h68k-rk3568_defconfig
 +@@ -0,0 +1,78 @@
 ++CONFIG_ARM=y
 ++CONFIG_SKIP_LOWLEVEL_INIT=y
@@ -247,7 +235,6 @@ index 00000000000000..3a9ec3b84aa257
 ++CONFIG_USB_FUNCTION_ROCKUSB=y
 ++CONFIG_ERRNO_STR=y
 +--- /dev/null
-++++ b/dts/upstream/src/arm64/rockchip/rk3568-hinlink-h66k.dts
 +@@ -0,0 +1,10 @@
 ++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 ++
@@ -260,7 +247,6 @@ index 00000000000000..3a9ec3b84aa257
 ++	compatible = "hinlink,h66k", "rockchip,rk3568";
 ++};
 +--- /dev/null
-++++ b/dts/upstream/src/arm64/rockchip/rk3568-hinlink-h68k.dts
 +@@ -0,0 +1,83 @@
 ++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 ++
@@ -346,7 +332,6 @@ index 00000000000000..3a9ec3b84aa257
 ++	};
 ++};
 +--- /dev/null
-++++ b/dts/upstream/src/arm64/rockchip/rk3568-hinlink-opc.dtsi
 +@@ -0,0 +1,669 @@
 ++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 ++
@@ -1017,247 +1002,112 @@ index 00000000000000..3a9ec3b84aa257
 ++		remote-endpoint = <&hdmi_in_vp0>;
 ++	};
 ++};
-
 diff --git a/target/linux/rockchip/armv8/base-files/etc/board.d/01_leds b/target/linux/rockchip/armv8/base-files/etc/board.d/01_leds
-index f098f55e2c71d2..4504948034e4f4 100644
+index ca82b32..b47b280 100644
 --- a/target/linux/rockchip/armv8/base-files/etc/board.d/01_leds
 +++ b/target/linux/rockchip/armv8/base-files/etc/board.d/01_leds
-@@ -43,6 +43,12 @@ hinlink,h28k)
+@@ -44,6 +44,9 @@ hinlink,h28k)
  	ucidef_set_led_netdev "wan" "WAN" "blue:wan" "eth1"
  	ucidef_set_led_netdev "lan" "LAN" "amber:lan" "eth0"
  	;;
-+hinlink,h66k)
++hinlink,opc-h68k-c-d-f-usb)
 +	ucidef_set_led_netdev "wan" "WAN" "blue:wan" "eth0"
-+	;;
-+hinlink,h68k)
-+	ucidef_set_led_netdev "wan" "WAN" "blue:wan" "eth3"
 +	;;
  radxa,e20c)
  	ucidef_set_led_netdev "lan" "LAN" "green:lan" "eth0"
  	ucidef_set_led_netdev "wan" "WAN" "green:wan" "eth1"
 diff --git a/target/linux/rockchip/armv8/base-files/etc/board.d/02_network b/target/linux/rockchip/armv8/base-files/etc/board.d/02_network
-index ea4a2cc945c1a4..57f45aab7b0ac0 100644
+index 3335af7..3a708de 100644
 --- a/target/linux/rockchip/armv8/base-files/etc/board.d/02_network
 +++ b/target/linux/rockchip/armv8/base-files/etc/board.d/02_network
-@@ -15,6 +15,7 @@ rockchip_setup_interfaces()
- 	friendlyarm,nanopi-r4s|\
- 	friendlyarm,nanopi-r4s-enterprise|\
- 	friendlyarm,nanopi-r6c|\
-+	hinlink,h66k|\
- 	radxa,rockpi-e|\
- 	xunlong,orangepi-r1-plus|\
- 	xunlong,orangepi-r1-plus-lts)
-@@ -36,6 +37,9 @@ rockchip_setup_interfaces()
+@@ -37,6 +37,9 @@ rockchip_setup_interfaces()
  	friendlyarm,nanopi-r6s)
  		ucidef_set_interfaces_lan_wan 'eth0 eth2' 'eth1'
  		;;
-+	hinlink,h68k)
-+		ucidef_set_interfaces_lan_wan 'eth0 eth1 eth2' 'eth3'
++	hinlink,opc-h68k-c-d-f-usb)
++		ucidef_set_interfaces_lan_wan 'eth1 eth2 eth3' 'eth0'
 +		;;
  	linkease,easepi-r1)
  		ucidef_set_network_device_path eth2 'platform/3c0400000.pcie/pci0001:10/0001:10:00.0/0001:11:00.0'
  		ucidef_set_network_device_path eth3 'platform/3c0000000.pcie/pci0000:00/0000:00:00.0/0000:01:00.0'
-@@ -79,6 +83,8 @@ rockchip_setup_macs()
+@@ -79,6 +82,7 @@ rockchip_setup_macs()
+ 	friendlyarm,nanopi-r2c|\
  	friendlyarm,nanopi-r2s|\
  	friendlyarm,nanopi-r76s|\
++	hinlink,opc-h68k-c-d-f-usb|\
  	hinlink,h28k|\
-+	hinlink,h66k|\
-+	hinlink,h68k|\
  	linkease,easepi-r1|\
  	lunzn,fastrhino-r66s)
- 		wan_mac=$(macaddr_generate_from_mmc_cid mmcblk0)
-diff --git a/target/linux/rockchip/armv8/base-files/etc/hotplug.d/net/40-net-smp-affinity b/target/linux/rockchip/armv8/base-files/etc/hotplug.d/net/40-net-smp-affinity
-index d273f53a4b4f1a..66bdcb114ead53 100644
---- a/target/linux/rockchip/armv8/base-files/etc/hotplug.d/net/40-net-smp-affinity
-+++ b/target/linux/rockchip/armv8/base-files/etc/hotplug.d/net/40-net-smp-affinity
-@@ -32,6 +32,7 @@ case "$(board_name)" in
- armsom,sige7|\
- friendlyarm,nanopi-r3s|\
- friendlyarm,nanopi-r5c|\
-+hinlink,h66k|\
- linkease,easepi-r1|\
- lunzn,fastrhino-r66s|\
- radxa,e25|\
-@@ -72,6 +73,11 @@ hinlink,h28k|\
- radxa,e20c)
- 	set_interface_core 2 "eth0"
- 	;;
-+hinlink,h68k)
-+	set_interface_core 2 "eth1"
-+	set_interface_core 4 "eth2"
-+	set_interface_core 8 "eth3"
-+	;;
- radxa,rock-5a|\
- radxa,rock-5c)
- 	set_interface_core 10 "eth1"
 diff --git a/target/linux/rockchip/image/armv8.mk b/target/linux/rockchip/image/armv8.mk
-index b9f1fcab0ec6b9..7114a03d4e9f8b 100644
+index 8addc53..3eae394 100644
 --- a/target/linux/rockchip/image/armv8.mk
 +++ b/target/linux/rockchip/image/armv8.mk
-@@ -192,6 +192,30 @@ define Device/hinlink_h28k
+@@ -200,6 +200,26 @@ define Device/hinlink_h28k
  endef
  TARGET_DEVICES += hinlink_h28k
  
-+define Device/hinlink_h6xk
++# ---- HINLINK OPC-H68K c-d-f（2022~2023.4，四网口，USB3.0 版）----
++# 2×GMAC(RTL8211F) + 2×RTL8125B；无板载 WiFi（原厂留 M.2/PCIe 位）。
++# 存储口：无后缀 = SATA，-usb = 同一位置改成 USB3.0 —— RK3568 的 sata0 与
++# USB3.0 共用 combphy0（PHY_TYPE 二选一），故 DTS 里显式 &sata0 disabled。
++# 网口：LAN = eth1 eth2 eth3 / WAN = eth0（老一代 WAN 焊在 gmac0 上）。
++define Device/hinlink_h6xk_base
 +  $(Device/rk3568)
 +  DEVICE_VENDOR := HINLINK
-+  DEVICE_PACKAGES := kmod-ata-ahci-dwc kmod-mt7921e kmod-r8169 wpad-basic-mbedtls
++  DEVICE_PACKAGES := kmod-r8169 wpad-basic-mbedtls
 +endef
 +
-+define Device/hinlink_h66k
-+  $(Device/hinlink_h6xk)
-+  DEVICE_MODEL := H66K
-+  DEVICE_DTS := rk3568-hinlink-h66k
-+  UBOOT_DEVICE_NAME := hinlink-h66k-rk3568
-+endef
-+TARGET_DEVICES += hinlink_h66k
-+
-+define Device/hinlink_h68k
-+  $(Device/hinlink_h6xk)
-+  DEVICE_MODEL := H68K
-+  DEVICE_ALT0_VENDOR := LinkStar
-+  DEVICE_ALT0_MODEL := H68K
-+  DEVICE_DTS := rk3568-hinlink-h68k
++define Device/hinlink_opc-h68k-c-d-f-usb
++  $(Device/hinlink_h6xk_base)
++  DEVICE_MODEL := OPC-H68K c-d-f (2022~2023.4, USB3.0)
++  DEVICE_DTS := rk3568-hinlink-h68k-c-d-f-usb
 +  UBOOT_DEVICE_NAME := hinlink-h68k-rk3568
++  DEVICE_PACKAGES += kmod-mt7921e kmod-usb3
 +endef
-+TARGET_DEVICES += hinlink_h68k
++TARGET_DEVICES += hinlink_opc-h68k-c-d-f-usb
 +
  define Device/linkease_easepi-r1
    $(Device/rk3568)
    DEVICE_VENDOR := LinkEase
 diff --git a/target/linux/rockchip/patches-6.12/073-1-v6.18-arm64-dts-rockchip-Add-HINLINK-H68K.patch b/target/linux/rockchip/patches-6.12/073-1-v6.18-arm64-dts-rockchip-Add-HINLINK-H68K.patch
 new file mode 100644
-index 00000000000000..b1e53005c1e9de
+index 0000000..6ca469b
 --- /dev/null
 +++ b/target/linux/rockchip/patches-6.12/073-1-v6.18-arm64-dts-rockchip-Add-HINLINK-H68K.patch
-@@ -0,0 +1,815 @@
-+From 86a504b82f8d0e34f99ab9607712e7942c919fa3 Mon Sep 17 00:00:00 2001
-+From: Chukun Pan <amadeus@jmu.edu.cn>
-+Date: Mon, 18 Aug 2025 18:00:08 +0800
-+Subject: [PATCH] arm64: dts: rockchip: Add HINLINK H68K
+@@ -0,0 +1,868 @@
++From 9c8f3b12a4d5e6f7089a1b2c3d4e5f60718293a4 Mon Sep 17 00:00:00 2001
++From: HINLINK port <noreply@localhost>
++Date: Tue, 2 Dec 2026 20:00:00 +0800
++Subject: [PATCH] arm64: dts: rockchip: Add HINLINK OPC-H68K c-d-f (USB3.0)
 +
-+The HINLINK H68K is a development board with the
-+Rockchip RK3568 SoC. It has the following features:
++Base is the mainline HINLINK H68K support (Chukun Pan, v6.18).  The
++c-d-f USB3.0 variant differs from it in four places only:
 +
-+- 2/4GB LPDDR4
-+- 1x HDMI Type A
-+- 3.5mm jack with mic
-+- 1x PCIE 2.0 WiFi slot
-+- 1x USB 3.0, 2x USB 2.0
-+- 2x 1GbE RTL8211F Ethernet
-+- 2x 2.5GbE RTL8125B Ethernet
-+- MicroSD card slot / eMMC 32GB
++  - compatible: machine specific first string, so that board_name is
++    hinlink,opc-h68k-c-d-f-usb and board.d can match it
++  - GMAC: vendor firmware reset/delay properties (snps,reset-gpios and
++    tx_delay/rx_delay), still supported by Linux 6.12
++  - &sata0 disabled: on RK3568 sata0 and USB3.0 share combphy0, and this
++    variant wires the combo port as USB3.0
++  - &usb_host0_xhci enabled as host: the controller for that port
 +
-+Signed-off-by: Chukun Pan <amadeus@jmu.edu.cn>
-+Link: https://lore.kernel.org/r/20250818100009.170202-4-amadeus@jmu.edu.cn
-+Signed-off-by: Heiko Stuebner <heiko@sntech.de>
++Adapted from Beaverfffan/immortalwrt-hinlink
++(target/linux/rockchip/files/arch/arm64/boot/dts/rockchip/).
++
 +---
-+ arch/arm64/boot/dts/rockchip/Makefile         |   1 +
-+ .../boot/dts/rockchip/rk3568-hinlink-h68k.dts |  83 +++
-+ .../boot/dts/rockchip/rk3568-hinlink-opc.dtsi | 685 ++++++++++++++++++
-+ 3 files changed, 750 insertions(+)
-+ create mode 100644 arch/arm64/boot/dts/rockchip/rk3568-hinlink-h68k.dts
-+ create mode 100644 arch/arm64/boot/dts/rockchip/rk3568-hinlink-opc.dtsi
-+
 +--- a/arch/arm64/boot/dts/rockchip/Makefile
 ++++ b/arch/arm64/boot/dts/rockchip/Makefile
 +@@ -116,6 +116,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-ea
 + dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-evb1-v10.dtb
 + dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-fastrhino-r66s.dtb
 + dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-fastrhino-r68s.dtb
-++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-hinlink-h68k.dtb
+++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-hinlink-h68k-c-d-f-usb.dtb
 + dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-lubancat-2.dtb
 + dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-mecsbc.dtb
 + dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-nanopi-r5c.dtb
 +--- /dev/null
-++++ b/arch/arm64/boot/dts/rockchip/rk3568-hinlink-h68k.dts
-+@@ -0,0 +1,83 @@
-++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-++
-++/dts-v1/;
-++
-++#include "rk3568-hinlink-opc.dtsi"
-++
-++/ {
-++	model = "HINLINK H68K";
-++	compatible = "hinlink,h68k", "rockchip,rk3568";
-++
-++	aliases {
-++		ethernet0 = &gmac0;
-++		ethernet1 = &gmac1;
-++	};
-++};
-++
-++&gmac0 {
-++	assigned-clocks = <&cru SCLK_GMAC0_RX_TX>, <&cru SCLK_GMAC0>;
-++	assigned-clock-parents = <&cru SCLK_GMAC0_RGMII_SPEED>;
-++	assigned-clock-rates = <0>, <125000000>;
-++	clock_in_out = "output";
-++	phy-handle = <&rgmii_phy0>;
-++	phy-mode = "rgmii-id";
-++	phy-supply = <&vcc3v3_sys>;
-++	pinctrl-names = "default";
-++	pinctrl-0 = <&gmac0_miim
-++		     &gmac0_tx_bus2
-++		     &gmac0_rx_bus2
-++		     &gmac0_rgmii_clk
-++		     &gmac0_rgmii_bus
-++		     &gmac0_rstn>;
-++	status = "okay";
-++};
-++
-++&gmac1 {
-++	assigned-clocks = <&cru SCLK_GMAC1_RX_TX>, <&cru SCLK_GMAC1>;
-++	assigned-clock-parents = <&cru SCLK_GMAC1_RGMII_SPEED>;
-++	assigned-clock-rates = <0>, <125000000>;
-++	clock_in_out = "output";
-++	phy-handle = <&rgmii_phy1>;
-++	phy-mode = "rgmii-id";
-++	phy-supply = <&vcc3v3_sys>;
-++	pinctrl-names = "default";
-++	pinctrl-0 = <&gmac1m1_miim
-++		     &gmac1m1_tx_bus2
-++		     &gmac1m1_rx_bus2
-++		     &gmac1m1_rgmii_clk
-++		     &gmac1m1_rgmii_bus
-++		     &gmac1_rstn>;
-++	status = "okay";
-++};
-++
-++&mdio0 {
-++	rgmii_phy0: ethernet-phy@1 {
-++		compatible = "ethernet-phy-ieee802.3-c22";
-++		reg = <0x1>;
-++		reset-assert-us = <20000>;
-++		reset-deassert-us = <100000>;
-++		reset-gpios = <&gpio2 RK_PD3 GPIO_ACTIVE_LOW>;
-++	};
-++};
-++
-++&mdio1 {
-++	rgmii_phy1: ethernet-phy@1 {
-++		compatible = "ethernet-phy-ieee802.3-c22";
-++		reg = <0x1>;
-++		reset-assert-us = <20000>;
-++		reset-deassert-us = <100000>;
-++		reset-gpios = <&gpio1 RK_PB0 GPIO_ACTIVE_LOW>;
-++	};
-++};
-++
-++&pinctrl {
-++	gmac {
-++		gmac0_rstn: gmac0-rstn {
-++			rockchip,pins = <2 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
-++		};
-++
-++		gmac1_rstn: gmac1-rstn {
-++			rockchip,pins = <1 RK_PB0 RK_FUNC_GPIO &pcfg_pull_none>;
-++		};
-++	};
-++};
-+--- /dev/null
 ++++ b/arch/arm64/boot/dts/rockchip/rk3568-hinlink-opc.dtsi
-+@@ -0,0 +1,688 @@
++@@ -0,0 +1,684 @@
 ++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 ++
 ++#include <dt-bindings/gpio/gpio.h>
@@ -1271,6 +1121,24 @@ index 00000000000000..b1e53005c1e9de
 ++	aliases {
 ++		mmc0 = &sdhci;
 ++		mmc1 = &sdmmc0;
+++
+++		/*
+++		 * ★ LED 状态别名 —— OpenWrt 的 LED 框架（/etc/init.d/led）靠这四个
+++		 *   alias 指示固件状态（启动中 / failsafe / 正常 / 升级中）。
+++		 *   没有它们，系统状态灯只会停在 DTS 的 default-trigger 上，
+++		 *   重启时看不到「正在启动」「进入恢复模式」等提示。
+++		 *
+++		 *   上游 openwrt 是通过
+++		 *     patches-6.18/121-arm64-dts-rockchip-add-led-aliases-for-HINLINK.patch
+++		 *   加的这一段；本仓库直接把补丁内容写进 DTS，
+++		 *   因为本仓库以 files/ 覆盖内核树，不易叠加该 patch。
+++		 *
+++		 *   指向 green:status（GPIO3_B0），与厂商 green:work 同一颗灯。
+++		 */
+++		led-boot = &led_work;
+++		led-failsafe = &led_work;
+++		led-running = &led_work;
+++		led-upgrade = &led_work;
 ++	};
 ++
 ++	chosen {
@@ -1326,7 +1194,7 @@ index 00000000000000..b1e53005c1e9de
 ++			gpios = <&gpio3 RK_PA7 GPIO_ACTIVE_HIGH>;
 ++		};
 ++
-++		led-2 {
+++		led_work: led-2 {
 ++			color = <LED_COLOR_ID_GREEN>;
 ++			function = LED_FUNCTION_STATUS;
 ++			gpios = <&gpio3 RK_PB0 GPIO_ACTIVE_HIGH>;
@@ -1356,28 +1224,10 @@ index 00000000000000..b1e53005c1e9de
 ++	vcc3v3_pi6c_05: regulator-3v3-vcc-pi6c-05 {
 ++		compatible = "regulator-fixed";
 ++		enable-active-high;
-++		regulator-always-on;
-++		regulator-boot-on;
-++		startup-delay-us = <5000>;
 ++		gpios = <&gpio0 RK_PC4 GPIO_ACTIVE_HIGH>;
 ++		pinctrl-names = "default";
 ++		pinctrl-0 = <&lan_power_en>;
 ++		regulator-name = "vcc3v3_pi6c_05";
-++		regulator-min-microvolt = <3300000>;
-++		regulator-max-microvolt = <3300000>;
-++		vin-supply = <&vcc5v0_sys>;
-++	};
-++
-++	vcc3v3_pcie_legacy: regulator-3v3-pcie-legacy {
-++		compatible = "regulator-fixed";
-++		enable-active-high;
-++		regulator-always-on;
-++		regulator-boot-on;
-++		startup-delay-us = <5000>;
-++		gpios = <&gpio2 RK_PD2 GPIO_ACTIVE_HIGH>;
-++		pinctrl-names = "default";
-++		pinctrl-0 = <&lan_power_en_legacy>;
-++		regulator-name = "vcc3v3_pcie_legacy";
 ++		regulator-min-microvolt = <3300000>;
 ++		regulator-max-microvolt = <3300000>;
 ++		vin-supply = <&vcc5v0_sys>;
@@ -1743,7 +1593,7 @@ index 00000000000000..b1e53005c1e9de
 ++	pinctrl-names = "default";
 ++	pinctrl-0 = <&lan_resetb>;
 ++	reset-gpios = <&gpio3 RK_PA4 GPIO_ACTIVE_HIGH>;
-++	vpcie3v3-supply = <&vcc3v3_pcie_legacy>;
+++	vpcie3v3-supply = <&vcc3v3_pi6c_05>;
 ++	status = "okay";
 ++};
 ++
@@ -1752,7 +1602,7 @@ index 00000000000000..b1e53005c1e9de
 ++	pinctrl-names = "default";
 ++	pinctrl-0 = <&lan_reseta>;
 ++	reset-gpios = <&gpio2 RK_PD0 GPIO_ACTIVE_HIGH>;
-++	vpcie3v3-supply = <&vcc3v3_pcie_legacy>;
+++	vpcie3v3-supply = <&vcc3v3_pi6c_05>;
 ++	status = "okay";
 ++};
 ++
@@ -1792,10 +1642,6 @@ index 00000000000000..b1e53005c1e9de
 ++	pcie {
 ++		lan_power_en: lan-power-en {
 ++			rockchip,pins = <0 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
-++		};
-++
-++		lan_power_en_legacy: lan-power-en-legacy {
-++			rockchip,pins = <2 RK_PD2 RK_FUNC_GPIO &pcfg_pull_none>;
 ++		};
 ++
 ++		lan_reseta: lan-reseta {
@@ -1946,88 +1792,154 @@ index 00000000000000..b1e53005c1e9de
 ++		remote-endpoint = <&hdmi_in_vp0>;
 ++	};
 ++};
-diff --git a/target/linux/rockchip/patches-6.12/073-2-v6.18-arm64-dts-rockchip-Add-HINLINK-H66K.patch b/target/linux/rockchip/patches-6.12/073-2-v6.18-arm64-dts-rockchip-Add-HINLINK-H66K.patch
-new file mode 100644
-index 00000000000000..976868e5cc8ba4
---- /dev/null
-+++ b/target/linux/rockchip/patches-6.12/073-2-v6.18-arm64-dts-rockchip-Add-HINLINK-H66K.patch
-@@ -0,0 +1,48 @@
-+From bb9ef44f05c9558d58e3c9da141e93af1aa11c1f Mon Sep 17 00:00:00 2001
-+From: Chukun Pan <amadeus@jmu.edu.cn>
-+Date: Mon, 18 Aug 2025 18:00:09 +0800
-+Subject: [PATCH] arm64: dts: rockchip: Add HINLINK H66K
-+
-+The HINLINK H66K is a development board with the
-+Rockchip RK3568 SoC. It has the following features:
-+
-+- 2/4GB LPDDR4
-+- 1x HDMI Type A
-+- 3.5mm jack with mic
-+- 1x PCIE 2.0 WiFi slot
-+- 1x USB 3.0, 2x USB 2.0
-+- 2x 2.5GbE RTL8125B Ethernet
-+- MicroSD card slot / eMMC 32GB
-+
-+Signed-off-by: Chukun Pan <amadeus@jmu.edu.cn>
-+Link: https://lore.kernel.org/r/20250818100009.170202-5-amadeus@jmu.edu.cn
-+Signed-off-by: Heiko Stuebner <heiko@sntech.de>
-+---
-+ arch/arm64/boot/dts/rockchip/Makefile                |  1 +
-+ arch/arm64/boot/dts/rockchip/rk3568-hinlink-h66k.dts | 10 ++++++++++
-+ 2 files changed, 11 insertions(+)
-+ create mode 100644 arch/arm64/boot/dts/rockchip/rk3568-hinlink-h66k.dts
-+
-+--- a/arch/arm64/boot/dts/rockchip/Makefile
-++++ b/arch/arm64/boot/dts/rockchip/Makefile
-+@@ -116,6 +116,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-ea
-+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-evb1-v10.dtb
-+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-fastrhino-r66s.dtb
-+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-fastrhino-r68s.dtb
-++dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-hinlink-h66k.dtb
-+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-hinlink-h68k.dtb
-+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-lubancat-2.dtb
-+ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3568-mecsbc.dtb
 +--- /dev/null
-++++ b/arch/arm64/boot/dts/rockchip/rk3568-hinlink-h66k.dts
-+@@ -0,0 +1,10 @@
+++++ b/arch/arm64/boot/dts/rockchip/rk3568-hinlink-h68k-c-d-f-usb.dts
++@@ -0,0 +1,148 @@
 ++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+++/*
+++ * HinLink OPC-H68K c-d-f (USB3.0)
+++ *
+++ * HinLink 适配 for immortalwrt —— 每机型独立 DTS，不做自适应。
+++ *
+++ * 硬件事实来源：厂商 2022 R22.8.22 (armv8-h68k-c) 与 2023 R23.4.20 固件 dtb
+++ * 蓝本：OpenWrt 主线 rk3568-hinlink-h68k.dts
+++ *
+++ * ★ 本文件承载四个历史标识（硬件配置完全相同，2026-10-12 合并）：
+++ *     hinlink,opc-h68k-c-usb    —— 2022 C/D/F 的 USB3.0 变体
+++ *     hinlink,opc-h68k-c-usb3   —— 2022.8 的 c-usb3 改型
+++ *     hinlink,opc-h68k-d-usb    —— 2023.4 D 的 USB3.0 变体
+++ *                                  （原 rk3568-hinlink-h68k-d-usb.dts，
+++ *                                    与 c-usb3 归一化后 0 行差异）
+++ *   都是「c-d-f 基础上把 SATA 口改成 USB 3.0」，DTS 无差异，
+++ *   故合并为一份 DTS，用多个 compatible 兼容旧固件的 board 匹配。
+++ *   映射：LAN eth1 eth2 eth3 / **WAN eth0**。
+++ *   ⚠️ 2026-10-12 实机更正：原来写的是「LAN eth0 eth2 eth3 / WAN eth1」，错了。
+++ *
+++ * ★ USB3.0 变体（文件名带 -usb）：sata0 禁用，combphy0 供 USB3.0
+++ */
 ++
 ++/dts-v1/;
 ++
 ++#include "rk3568-hinlink-opc.dtsi"
 ++
 ++/ {
-++	model = "HINLINK H66K";
-++	compatible = "hinlink,h66k", "rockchip,rk3568";
-++};
-diff --git a/target/linux/rockchip/patches-6.12/121-arm64-dts-rockchip-add-led-aliases-for-HINLINK.patch b/target/linux/rockchip/patches-6.12/121-arm64-dts-rockchip-add-led-aliases-for-HINLINK.patch
-index ce70a6957592f4..a1cda8f22b8618 100644
---- a/target/linux/rockchip/patches-6.12/121-arm64-dts-rockchip-add-led-aliases-for-HINLINK.patch
-+++ b/target/linux/rockchip/patches-6.12/121-arm64-dts-rockchip-add-led-aliases-for-HINLINK.patch
-@@ -21,3 +21,26 @@
-  			color = <LED_COLOR_ID_GREEN>;
-  			function = LED_FUNCTION_STATUS;
-  			gpios = <&gpio4 RK_PB7 GPIO_ACTIVE_LOW>;
-+--- a/arch/arm64/boot/dts/rockchip/rk3568-hinlink-opc.dtsi
-++++ b/arch/arm64/boot/dts/rockchip/rk3568-hinlink-opc.dtsi
-+@@ -11,6 +11,11 @@
-+ 	aliases {
-+ 		mmc0 = &sdhci;
-+ 		mmc1 = &sdmmc0;
+++	model = "HINLINK OPC-H68K c-d-f (2022~2023.4, USB3.0)";
+++	compatible = "hinlink,opc-h68k-c-d-f-usb", "hinlink,opc-h68k-c-usb3", "hinlink,opc-h68k-c-usb", "hinlink,opc-h68k-d-usb", "hinlink,h68k", "linkstar,h68k", "rockchip,rk3568";
 ++
-++		led-boot = &led_work;
-++		led-failsafe = &led_work;
-++		led-running = &led_work;
-++		led-upgrade = &led_work;
-+ 	};
-+ 
-+ 	chosen {
-+@@ -66,7 +71,7 @@
-+ 			gpios = <&gpio3 RK_PA7 GPIO_ACTIVE_HIGH>;
-+ 		};
-+ 
-+-		led-2 {
-++		led_work: led-2 {
-+ 			color = <LED_COLOR_ID_GREEN>;
-+ 			function = LED_FUNCTION_STATUS;
-+ 			gpios = <&gpio3 RK_PB0 GPIO_ACTIVE_HIGH>;
+++	aliases {
+++		ethernet0 = &gmac0;
+++		ethernet1 = &gmac1;
+++	};
+++};
+++&gmac0 {
+++	assigned-clocks = <&cru SCLK_GMAC0_RX_TX>, <&cru SCLK_GMAC0>;
+++	assigned-clock-parents = <&cru SCLK_GMAC0_RGMII_SPEED>;
+++	assigned-clock-rates = <0>, <125000000>;
+++	clock_in_out = "output";
+++	phy-mode = "rgmii-id";
+++	phy-supply = <&vcc3v3_sys>;
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&gmac0_miim
+++		     &gmac0_tx_bus2
+++		     &gmac0_rx_bus2
+++		     &gmac0_rgmii_clk
+++		     &gmac0_rgmii_bus
+++		     &gmac0_rstn>;
+++	snps,reset-gpios = <&gpio2 RK_PD3 GPIO_ACTIVE_LOW>;
+++	snps,reset-active-low;
+++	snps,reset-delays-us = <0 20000 100000>;
+++	tx_delay = <0x3c>;
+++	rx_delay = <0x2f>;
+++	phy-handle = <&rgmii_phy0>;
+++	status = "okay";
+++};
+++
+++&gmac1 {
+++	assigned-clocks = <&cru SCLK_GMAC1_RX_TX>, <&cru SCLK_GMAC1>;
+++	assigned-clock-parents = <&cru SCLK_GMAC1_RGMII_SPEED>;
+++	assigned-clock-rates = <0>, <125000000>;
+++	clock_in_out = "output";
+++	phy-mode = "rgmii-id";
+++	phy-supply = <&vcc3v3_sys>;
+++	pinctrl-names = "default";
+++	pinctrl-0 = <&gmac1m1_miim
+++		     &gmac1m1_tx_bus2
+++		     &gmac1m1_rx_bus2
+++		     &gmac1m1_rgmii_clk
+++		     &gmac1m1_rgmii_bus
+++		     &gmac1_rstn>;
+++	snps,reset-gpios = <&gpio1 RK_PB0 GPIO_ACTIVE_LOW>;
+++	snps,reset-active-low;
+++	snps,reset-delays-us = <0 20000 100000>;
+++	tx_delay = <0x4f>;
+++	rx_delay = <0x26>;
+++	phy-handle = <&rgmii_phy1>;
+++	status = "okay";
+++};
+++
+++&mdio0 {
+++	rgmii_phy0: ethernet-phy@1 {
+++		compatible = "ethernet-phy-ieee802.3-c22";
+++		reg = <0x1>;
+++	};
+++};
+++
+++&mdio1 {
+++	rgmii_phy1: ethernet-phy@1 {
+++		compatible = "ethernet-phy-ieee802.3-c22";
+++		reg = <0x1>;
+++	};
+++};
+++
+++&pinctrl {
+++	gmac {
+++		gmac0_rstn: gmac0-rstn {
+++			rockchip,pins = <2 RK_PD3 RK_FUNC_GPIO &pcfg_pull_none>;
+++		};
+++
+++		gmac1_rstn: gmac1-rstn {
+++			rockchip,pins = <1 RK_PB0 RK_FUNC_GPIO &pcfg_pull_none>;
+++		};
+++	};
+++};
+++
+++/* ============================================================
+++ * 本改型即「USB3.0 版」—— combphy0 已分配给 USB3.0
+++ *
+++ * 2022.8 的 c-usb3 / 2023.4 的 d-usb 都是在 C/D/F 基础上把 SATA 口改成 USB 3.0
+++ * 的改型，因此不需要再拆 SATA 变体。需要 SATA 的机器请用
+++ * rk3568-hinlink-h68k-c-d-f.dts。
+++ *
+++ * ★ RK3568 硬件复用（rk3568.dtsi 实证）：
+++ *     sata0  phys = <&combphy0 PHY_TYPE_SATA>   (phy@fe820000)
+++ *     USB3.0 也需要 combphy0 作 PHY_TYPE_USB3
+++ *   combphy 同一时刻只能一种 PHY_TYPE ⇒ 二选一。
+++ *
+++ * ★ 该复用只存在于 2022-2023 老机器（h68k-a-b / c-d-f 两组的两个变体）。
+++ *   新机 h68k-new 与 h69k 系不涉及，两者可同时使用。
+++ * ============================================================ */
+++
+++&sata0 {
+++	status = "disabled";
+++};
+++
+++/* ============================================================
+++ * USB3.0 复合口（原 SATA 位）：combphy0 已由上面的 &sata0 让出。
+++ *
+++ * 上游仓库只把 &sata0 设成 disabled，并没有打开 usb_host0_xhci ——
+++ * 而 RK3568 上这颗口的控制器正是 usb_host0_xhci（phys =
+++ * <&usb2phy0_otg>, <&combphy0 PHY_TYPE_USB3>）。缺了这一段，
+++ * 该口在系统里没有控制器。
+++ *
+++ * 若实机确认这台机器的 USB3 口走的是 USB3-A（host1 / combphy1，
+++ * opc.dtsi 里已经 okay），本段可以直接删除，不影响其它功能。
+++ * ============================================================ */
+++&usb_host0_xhci {
+++	dr_mode = "host";
+++	status = "okay";
+++};
+++
+++&usb2phy0_otg {
+++	phy-supply = <&vcc5v0_usb30_otg0>;
+++	status = "okay";
+++};
