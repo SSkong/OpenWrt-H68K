@@ -281,6 +281,12 @@ jobs:
       - name: 安装 H68K 设备适配
         # 适配内容原样来自 Beaverfffan/immortalwrt-hinlink 的 h68k-c-d-f-usb 档，
         # 放在 device/h68k/；脚本只做拷贝与合并，不依赖任何自维护补丁。
+        #
+        # H68K_PCIE3_ERRATA=1：本机的 PCIe3 PHY 内部 SRAM 固件不会自动加载
+        # （p3phy lock failed → probe -110），不开这个补丁 eth2/eth3（2×RTL8125B）
+        # 根本不会出现。实测刷 b344689 后看不到 2.5G 口，故常开。
+        env:
+          H68K_PCIE3_ERRATA: "1"
         run: bash scripts/install-h68k.sh openwrt "$PWD/device/h68k"
 
       - name: 更新 feeds

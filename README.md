@@ -47,7 +47,7 @@
 - 不产生任何自研补丁：DTS 走 `files/`（`DEVICE_DTS_DIR`），board.d 用合并，设备定义追加；
 - 唯一需要人工判断的是 USB3 复合口的控制器（上游只关 `sata0`、没开 `usb_host0_xhci`），
   判定与补法见 [`device/h68k/README.md`](device/h68k/README.md)；
-- 2022 早期批次的 PCIe3 PHY errata 默认不装，需要时置 `H68K_PCIE3_ERRATA=1`。
+- PCIe3 PHY errata 已常开（`H68K_PCIE3_ERRATA=1`）：本机不加它时不出现 `eth2/eth3`。
 
 ## 添加第三方包
 

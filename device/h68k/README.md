@@ -54,21 +54,29 @@ rockchip 的 `DEVICE_DTS_DIR = $(DTS_DIR)/rockchip`，而 OpenWrt 的
 判定方法：插一块 USB3 盘，`lsusb -t` 看该设备是否 5000M；只有 480M 或干脆不枚举，
 就说明需要上面这段。改完记得 `dmesg | grep -i xhci` 复核。
 
-## PCIe3 PHY errata（默认关闭）
+## PCIe3 PHY errata（本机实测需要，CI 已常开）
 
 `errata/105-phy-rockchip-snps-pcie3-sram-firmware.patch` 是 2022 早期批次 H68K 的
 **硅缺陷绕过**：PCIe3 PHY 内部 SRAM 固件自动加载不完成（`p3phy lock failed`，
 probe 返回 -110），导致 `eth2/eth3`（RTL8125B）不出现。它不属于机型适配，
-上游也没有，因此默认不安装。
+上游也没有。
 
-你的机器如果是早期批次、刷完看不到 2.5G 网口，构建时加一个环境变量即可启用：
+实测：刷入不带该补丁的 `b344689` 后**看不到 2.5G 口**，因此本仓 CI 常开。
+workflow 的「安装 H68K 设备适配」步骤里有 `env: H68K_PCIE3_ERRATA: "1"`。
+
+本地复现：
 
 ```sh
 H68K_PCIE3_ERRATA=1 bash scripts/install-h68k.sh openwrt device/h68k
 ```
 
-GitHub Actions 上则在 workflow 的「安装 H68K 设备适配」步骤加
-`env: H68K_PCIE3_ERRATA: "1"`。
+判断依据（刷机后）：
+
+```sh
+lspci | grep -i ethernet          # 期望看到两颗 RTL8125
+dmesg | grep -i pcie3             # 有 p3phy lock failed 就是缺这个补丁
+ip -br link                       # 期望有 eth0..eth3
+```
 
 ## 与上游对齐
 
