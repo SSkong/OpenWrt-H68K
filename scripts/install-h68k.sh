@@ -1,24 +1,23 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# 安装 H68K 设备适配（零自维护补丁）
+# 安装 H68K 设备适配（官方 OpenWrt 基底 + 最小补丁）
 #
-# 适配内容原样来自 Beaverfffan/immortalwrt-hinlink 的 h68k-c-d-f-usb 档，
-# 全部放在 device/h68k/ 下。本脚本只做「拷贝 + 合并」，与上游 APPLY.md 的
-# 思路一致（上游用 integrate.py，这里用 bash + 内联 python 做同样的事）：
+# 适配内容来自 leesonaa/h68k-build 2022 版固件的**运行时设备树**（实机验证可用），
+# 全部放在 device/h68k/ 下。本脚本只做「拷贝 + 合并」：
 #
-#   1. DTS / dtsi  -> target/linux/rockchip/files/arch/arm64/boot/dts/rockchip/
-#      （rockchip 的 DEVICE_DTS_DIR 就是内核树的这个目录，OpenWrt 的
-#        Device/Build/dtb 会用 dtc 直接编 DEVICE_DTS，不需要改内核 Makefile）
-#   2. armv8.mk    -> 追加 Device/hinlink_opc-h68k-c-d-f-usb 定义
-#   3. board.d     -> 把 case 分支合并进官方 01_leds / 02_network（不整文件覆盖）
-#   4. U-Boot      -> 放入上游 106 板级补丁 + 在 uboot-rockchip/Makefile 登记
-#                     BUILD_DEVICES / UBOOT_TARGETS
-#   5. 可选 errata -> H68K_PCIE3_ERRATA=1 时把 PCIe3 PHY SRAM 补丁放进
-#                     patches-<内核版本>/（2022 早期批次的硅缺陷绕过）
+#   1. DTS   -> target/linux/rockchip/files/arch/arm64/boot/dts/rockchip/
+#      （rockchip 的 DEVICE_DTS_DIR 就是这里；OpenWrt 的 Device/Build/dtb
+#        用 dtc 直接编 DEVICE_DTS，不需要改内核 Makefile）
+#   2. r8125 -> package/kernel/r8125/
+#      （官方 OpenWrt 没有这个包；2.5G 口必须用它，内核自带 r8169 带不起来）
+#   3. armv8.mk -> 追加 Device/hinlink_h68k
+#   4. board.d  -> 把 case 分支合并进官方 01_leds / 02_network（不整文件覆盖）
+#   5. U-Boot   -> 放入上游 106 板级补丁 + 在 uboot-rockchip/Makefile 登记
+#   6. 可选 errata -> H68K_PCIE3_ERRATA=1 时把 PCIe3 PHY SRAM 补丁放进 patches-<ver>/
 #
 # 每一步都带断言：匹配不到就 die，不做「静默跳过」。重复执行是幂等的。
 #
-# 用法：scripts/install-h68k.sh <openwrt目录> [device/h68k目录]
+# 用法：scripts/install-h68k.sh <openwrt目录> <device/h68k目录>
 # ==============================================================================
 
 set -uo pipefail
@@ -29,7 +28,8 @@ enter "$1"
 DEV="$(cd "$2" && pwd)"
 [ -d "$DEV" ] || die "设备目录不存在: $2"
 
-for f in dts/rk3568-hinlink-h68k-c-d-f-usb.dts dts/rk3568-hinlink-opc.dtsi \
+for f in dts/rk3568-hinlink-h68k.dts \
+	packages/r8125/Makefile \
 	board.d/01_leds.fragment board.d/02_network.interfaces.fragment \
 	board.d/02_network.macs.fragment image/armv8.mk.fragment \
 	uboot/106-board-rockchip-add-HINLINK-H66K-H68K.patch; do
@@ -38,38 +38,54 @@ done
 
 DTS_DIR="target/linux/rockchip/files/arch/arm64/boot/dts/rockchip"
 
-# ---------- 1. DTS / dtsi ----------
-step "安装 DTS / dtsi → $DTS_DIR"
+# ---------- 1. DTS ----------
+step "安装 DTS → $DTS_DIR"
 mkdir -p "$DTS_DIR" || die "创建 $DTS_DIR 失败"
-cp -f "$DEV"/dts/rk3568-hinlink-opc.dtsi "$DTS_DIR/" ||
-	die "拷贝 rk3568-hinlink-opc.dtsi 失败"
-cp -f "$DEV"/dts/rk3568-hinlink-h68k-c-d-f-usb.dts "$DTS_DIR/" ||
-	die "拷贝 rk3568-hinlink-h68k-c-d-f-usb.dts 失败"
-# DTS 里 include 的是同目录的 dtsi，两者必须一起在
-has_text 'rk3568-hinlink-opc.dtsi' "$DTS_DIR/rk3568-hinlink-h68k-c-d-f-usb.dts" ||
-	die "DTS 没有 include rk3568-hinlink-opc.dtsi，拷错文件了？"
-sub "已放入 $(ls "$DTS_DIR" | wc -l) 个 dts/dtsi 文件"
+cp -f "$DEV/dts/rk3568-hinlink-h68k.dts" "$DTS_DIR/" ||
+	die "拷贝 DTS 失败"
+# 这份 DTS 是完整展开的树，不 include 任何 dtsi；出现 include 说明拷错了文件
+if grep -q '^#include' "$DTS_DIR/rk3568-hinlink-h68k.dts"; then
+	die "DTS 里出现了 #include，应为完整展开树（不再依赖 opc.dtsi）"
+fi
+has_text 'compatible = "hinlink,h68k"' "$DTS_DIR/rk3568-hinlink-h68k.dts" ||
+	die "DTS 的 compatible 不是 hinlink,h68k，board.d 会匹配不上"
+sub "已放入 rk3568-hinlink-h68k.dts（$(grep -c '' "$DTS_DIR/rk3568-hinlink-h68k.dts") 行）"
 
-# ---------- 2. armv8.mk 设备定义 ----------
+# ---------- 2. r8125 驱动 ----------
+step "安装 r8125 驱动 → package/kernel/r8125"
+SRC_PKG="$DEV/packages/r8125"
+DST_PKG="package/kernel/r8125"
+require_dir "$SRC_PKG" "device 目录里没有 packages/r8125"
+ensure_dir "$DST_PKG"
+cp -f "$SRC_PKG/Makefile" "$DST_PKG/" || die "拷贝 r8125 Makefile 失败"
+ensure_dir "$DST_PKG/patches"
+cp -f "$SRC_PKG"/patches/*.patch "$DST_PKG/patches/" ||
+	die "拷贝 r8125 补丁失败"
+# 没装这个包，两颗 RTL8125B 在官方 r8169 下不工作
+has_text 'KernelPackage/r8125' "$DST_PKG/Makefile" ||
+	die "r8125 Makefile 内容不对"
+sub "已放入 $(ls "$DST_PKG/patches" | wc -l) 个补丁（LED / 网口名来自 DT）"
+
+# ---------- 3. armv8.mk 设备定义 ----------
 step "追加设备定义 → target/linux/rockchip/image/armv8.mk"
 MK=target/linux/rockchip/image/armv8.mk
 require_file "$MK"
-if has_text 'Device/hinlink_opc-h68k-c-d-f-usb' "$MK"; then
+if has_text 'Device/hinlink_h68k' "$MK"; then
 	sub "设备定义已存在，跳过"
 else
 	printf '\n' >> "$MK" || die "写 $MK 失败"
 	cat "$DEV/image/armv8.mk.fragment" >> "$MK" || die "追加设备定义失败"
-	has_text 'Device/hinlink_opc-h68k-c-d-f-usb' "$MK" ||
+	has_text 'Device/hinlink_h68k' "$MK" ||
 		die "追加后 armv8.mk 里仍看不到设备定义"
-	sub "已追加 Device/hinlink_opc-h68k-c-d-f-usb"
+	sub "已追加 Device/hinlink_h68k"
 fi
 has_text 'UBOOT_DEVICE_NAME := hinlink-h68k-rk3568' "$MK" ||
 	die "设备定义里没有 UBOOT_DEVICE_NAME，defconfig 会丢 u-boot 包"
+has_text 'kmod-r8125' "$MK" ||
+	die "设备定义里没有 kmod-r8125，2.5G 口不会工作"
 
-# ---------- 3. board.d 合并 ----------
-# 合并规则：在指定函数（01_leds 无函数）里找到 case 块，把分支插到官方
-# `*)` 兜底之前；没有兜底就插到 esac 之前。绝不整文件覆盖 —— 官方其它
-# 机型的配置必须原样保留。
+# ---------- 4. board.d 合并 ----------
+# 在指定函数里找到 case 块，把分支插到官方 `*)` 兜底之前；没有兜底就插到 esac 前。
 merge_case() {
 	local file="$1" func="$2" frag="$3"
 	python3 - "$file" "$func" "$frag" <<'PY' || return 1
@@ -104,9 +120,8 @@ for i in range(ci + 1, len(lines)):
         break
 if end is None:
     sys.exit("%s 的 case 块没有闭合" % path)
-# 幂等判断必须限定在这个函数的 case 块内：同一个文件里要合并两个分支
-# （接口映射 / MAC 生成），整文件出现机型名不能说明本分支已经加过。
-if any("hinlink,opc-h68k-c-d-f-usb" in l for l in lines[ci:end]):
+# 幂等判断限定在这个函数的 case 块内：同一文件要合并两个分支
+if any("hinlink,h68k" in l for l in lines[ci:end]):
     print("  (该分支已存在，跳过)")
     sys.exit(0)
 ins = end
@@ -132,13 +147,13 @@ merge_case target/linux/rockchip/armv8/base-files/etc/board.d/02_network \
 
 # 两处必须同时生效：网口对了但 WAN 灯跟错接口，是最典型的「只改一半」
 for f in 01_leds 02_network; do
-	has_text 'hinlink,opc-h68k-c-d-f-usb' \
+	has_text 'hinlink,h68k' \
 		"target/linux/rockchip/armv8/base-files/etc/board.d/$f" ||
 		die "board.d/$f 里没有本机型分支"
 done
 sub "01_leds / 02_network 均已包含本机型"
 
-# ---------- 4. U-Boot ----------
+# ---------- 5. U-Boot ----------
 step "登记 U-Boot 变体 hinlink-h68k-rk3568"
 UB_PATCH_DIR=package/boot/uboot-rockchip/patches
 UB_MK=package/boot/uboot-rockchip/Makefile
@@ -158,7 +173,7 @@ define = """define U-Boot/hinlink-h68k-rk3568
   $(U-Boot/rk3568/Default)
   NAME:=HINLINK H68K
   BUILD_DEVICES:= \\
-    hinlink_opc-h68k-c-d-f-usb
+    hinlink_h68k
 endef
 
 """
@@ -174,12 +189,12 @@ io.open(p, "w", encoding="utf-8", newline="").write(s)
 print("  已登记 U-Boot 变体")
 PY
 fi
-has_text 'hinlink_opc-h68k-c-d-f-usb' "$UB_MK" ||
+has_text 'hinlink_h68k' "$UB_MK" ||
 	die "BUILD_DEVICES 没指向本 profile，defconfig 会丢 u-boot 包"
 has_text 'hinlink-h68k-rk3568' "$UB_MK" ||
 	die "UBOOT_TARGETS 里没有本变体，不会生成 u-boot 包"
 
-# ---------- 5. 可选 errata ----------
+# ---------- 6. 可选 errata ----------
 if [ "${H68K_PCIE3_ERRATA:-0}" = "1" ]; then
 	step "安装 PCIe3 PHY SRAM errata"
 	KPVER="$(sed -n 's/^KERNEL_PATCHVER[^0-9]*\([0-9][0-9.]*\).*/\1/p' \
@@ -189,9 +204,9 @@ if [ "${H68K_PCIE3_ERRATA:-0}" = "1" ]; then
 	require_file "$ERRATA"
 	cp -f "$ERRATA" "target/linux/rockchip/patches-${KPVER}/" ||
 		die "放入 errata 补丁失败"
-	sub "已放入 patches-${KPVER}（2022 早期批次的 p3phy 加载缺陷）"
+	sub "已放入 patches-${KPVER}"
 else
-	sub "跳过 PCIe3 PHY errata（需要时设 H68K_PCIE3_ERRATA=1）"
+	sub "跳过 PCIe3 PHY errata（实测这版固件不需要；需要时设 H68K_PCIE3_ERRATA=1）"
 fi
 
-step "H68K 适配安装完成（DTS + 设备定义 + 网口/指示灯映射 + U-Boot 登记）"
+step "H68K 适配安装完成（DTS + r8125 + 设备定义 + 网口/指示灯映射 + U-Boot 登记）"

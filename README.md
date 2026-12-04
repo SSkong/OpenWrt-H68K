@@ -9,7 +9,8 @@
 - 官方 OpenWrt 25.12.x + LuCI（中文）
 - SONiC fullcone NAT 补丁：`patches/fullcone/`，由 `scripts/patch-fullcone.sh` 应用
 - H68K 设备适配：`device/h68k/`，由 `scripts/install-h68k.sh` 拷贝并合并进源码树；
-  内容原样取自 [Beaverfffan/immortalwrt-hinlink](https://github.com/Beaverfffan/immortalwrt-hinlink) 的 `h68k-c-d-f-usb` 档，**不再维护任何自研适配补丁**
+  设备树取自 lee'sonaa/h68k-build 2022 版固件的运行时 DTB（实机验证可用），
+  2.5G 用原样引入的 `r8125` 包，**不维护任何自研补丁**
 - **38 个第三方源**，清单见 `scripts/fetch-packages.sh`，启用项见 `config/base.config` 第三节
 - dae/daed 需要 BPF 宿主工具链（workflow 已配置）与内核 BTF 选项
 
@@ -23,31 +24,34 @@
 |---|---|
 | 设备名 | `h68k` |
 | target | `rockchip/armv8` |
-| profile | `hinlink_opc-h68k-c-d-f-usb` |
+| profile | `hinlink_h68k` |
 | 管理 IP | `192.168.20.1` |
 | 主机名 | `OpenWrt-H68K` |
 | 内网网段 | `192.168.20.0/24` |
 
 设备清单的唯一来源是 `config/devices.json`，只含本设备一条。
 
-### 机型说明（OPC-H68K c-d-f USB3.0）
+### 机型说明（OPC-H68K，2022 批次，4 网口）
 
 | 项 | 值 |
 |---|---|
-| 硬件 | RK3568，2×GMAC(RTL8211F) + 2×RTL8125B，4 网口 |
-| 存储口 | 原 SATA 位改为 USB3.0（`sata0` 与 USB3.0 共用 `combphy0`，DTS 里 `&sata0` 显式 `disabled`） |
+| 硬件 | RK3568，2×GMAC（PHY 为 **YT8531**）+ 2×RTL8125B，4 网口 |
+| 存储口 | SATA（DTS 里 `sata0` 为 `okay`）；USB3 走 host1，host0 关闭 |
 | WiFi | 无板载，M.2/PCIe 位由用户插卡（默认带 `kmod-mt7921e`） |
-| 网口 | LAN = `eth1 eth2 eth3`，WAN = `eth0`（老一代 WAN 焊在 gmac0 上） |
-| U-Boot | `hinlink-h68k-rk3568`（上游 U-Boot 板级支持，`BUILD_DEVICES` 指向本 profile） |
-| DTS | `device/h68k/dts/` 下的 `rk3568-hinlink-h68k-c-d-f-usb.dts` + `rk3568-hinlink-opc.dtsi`，安装时拷进 `target/linux/rockchip/files/...`（`DEVICE_DTS_DIR`），由 OpenWrt 直接 dtc 编译 |
+| 网口 | LAN = `eth0 eth1 eth2`，WAN = `eth3`（第二颗 2.5G；本机实测定论） |
+| 2.5G 驱动 | **`kmod-r8125` 9.016.01**（官方 OpenWrt 无此包，由 `device/h68k/packages/r8125` 提供） |
+| U-Boot | `hinlink-h68k-rk3568`（上游板级补丁，`BUILD_DEVICES` 指向本 profile） |
+| DTS | `device/h68k/dts/rk3568-hinlink-h68k.dts`，取自实机固件反编译，安装时拷进 `target/linux/rockchip/files/...` |
 
-与上游的关系：
+适配来源与取舍：
 
-- `device/h68k/dts/` 与 U-Boot 板级补丁都是**逐字节拷贝**，升级适配只需重新复制；
-- 不产生任何自研补丁：DTS 走 `files/`（`DEVICE_DTS_DIR`），board.d 用合并，设备定义追加；
-- 唯一需要人工判断的是 USB3 复合口的控制器（上游只关 `sata0`、没开 `usb_host0_xhci`），
-  判定与补法见 [`device/h68k/README.md`](device/h68k/README.md)；
-- PCIe3 PHY errata 已常开（`H68K_PCIE3_ERRATA=1`）：本机不加它时不出现 `eth2/eth3`。
+- 设备树取自 **lee'sonaa/h68k-build 2022 版固件**运行中的 DTB（唯一在本机验证可用的版本），
+  不是上游仓库那份按文档推演的 DTS；
+- 与主线 DTS 的差别（GMAC 延迟、YT8531、`pcie-eth` 子节点带 `label`/`realtek,led-data`、
+  第二颗 8125 的 `init-delay-ms`、LED 命名、rfkill）正是这台机器能跑的原因，详见
+  [`device/h68k/README.md`](device/h68k/README.md)；
+- 仍然"零自研补丁"：DTS 走 `files/`，board.d 用合并，设备定义追加，r8125 是原样引入的包；
+- PCIe3 PHY errata 默认不装（实机固件没有它也能起 2.5G），需要时 `H68K_PCIE3_ERRATA=1`。
 
 ## 添加第三方包
 
@@ -106,4 +110,4 @@ bash scripts/collect-artifacts.sh openwrt h68k rockchip/armv8 out
 
 ## 与原仓库的关系
 
-`scripts/`、`patches/fullcone/`、`config/base.config` 与三个 workflow 派生自原仓库的 `d952f27` 提交。先清空第三方包，再按用户点名的清单重新引入 38 个源（含此前验证过的目录名、子模块与 ccache 修正），并恢复 dae/daed 需要的 BPF 配置；fullcone 补丁与官方源基础配置保持不变；H68K 设备补丁已改为参考 immortalwrt-hinlink 的 `h68k-c-d-f-usb` 档（原 PR#21270 通用档弃用）。设备专属部分只保留本设备的 `config/h68k.config` 与 `device/h68k/`（后者是上游文件的原样拷贝 + board.d/mk 片段，安装时合并，不产生补丁）。以后改公共脚本或补丁，记得同步到另外两个仓库。
+`scripts/`、`patches/fullcone/`、`config/base.config` 与三个 workflow 派生自原仓库的 `d952f27` 提交。先清空第三方包，再按用户点名的清单重新引入 38 个源（含此前验证过的目录名、子模块与 ccache 修正），并恢复 dae/daed 需要的 BPF 配置；fullcone 补丁与官方源基础配置保持不变；H68K 设备补丁已弃用全部自研补丁，改为按实机固件（lee'sonaa/h68k-build 2022 版）的运行时设备树 + 原样引入的 r8125 驱动。设备专属部分只保留本设备的 `config/h68k.config` 与 `device/h68k/`（DTS、r8125 包、board.d/mk 片段，安装时合并）。以后改公共脚本或补丁，记得同步到另外两个仓库。

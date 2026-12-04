@@ -279,15 +279,19 @@ jobs:
           echo "SRC_HASH=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: 安装 H68K 设备适配
-        # 适配内容原样来自 Beaverfffan/immortalwrt-hinlink 的 h68k-c-d-f-usb 档，
+        # 适配内容取自实机可用的 2022 版固件（设备树反编译 + r8125 驱动），
         # 放在 device/h68k/；脚本只做拷贝与合并，不依赖任何自维护补丁。
         #
-        # H68K_PCIE3_ERRATA=1：本机的 PCIe3 PHY 内部 SRAM 固件不会自动加载
-        # （p3phy lock failed → probe -110），不开这个补丁 eth2/eth3（2×RTL8125B）
-        # 根本不会出现。实测刷 b344689 后看不到 2.5G 口，故常开。
-        env:
-          H68K_PCIE3_ERRATA: "1"
         run: bash scripts/install-h68k.sh openwrt "$PWD/device/h68k"
+
+      - name: 校验 H68K 设备树
+        # 设备树在镜像阶段才会被编译，语法错要等到几小时后才暴露。
+        # runner 的 apt 列表里本来就有 device-tree-compiler，这里提前编一次。
+        run: |
+          dtc -I dts -O dtb \
+            -o /tmp/h68k-check.dtb \
+            openwrt/target/linux/rockchip/files/arch/arm64/boot/dts/rockchip/rk3568-hinlink-h68k.dts
+          ls -l /tmp/h68k-check.dtb
 
       - name: 更新 feeds
         run: |
