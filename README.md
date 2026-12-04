@@ -39,7 +39,7 @@
 | 存储口 | SATA（DTS 里 `sata0` 为 `okay`）；USB3 走 host1，host0 关闭 |
 | WiFi | 无板载，M.2/PCIe 位由用户插卡（默认带 `kmod-mt7921e`） |
 | 网口 | LAN = `eth0 eth1 eth2`，WAN = `eth3`（第二颗 2.5G；本机实测定论） |
-| 2.5G 驱动 | **`kmod-r8125` 9.016.01**（官方 OpenWrt 无此包，由 `device/h68k/packages/r8125` 提供） |
+| 2.5G 驱动 | **`kmod-r8125`**（官方 25.12 自带 9.016.01；`device/h68k` 只补 DT 的 `label`/`led-data` 两个补丁） |
 | U-Boot | `hinlink-h68k-rk3568`（上游板级补丁，`BUILD_DEVICES` 指向本 profile） |
 | DTS | `device/h68k/dts/rk3568-hinlink-h68k.dts`，取自实机固件反编译，安装时拷进 `target/linux/rockchip/files/...` |
 

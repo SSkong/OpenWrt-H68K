@@ -29,7 +29,7 @@ DEV="$(cd "$2" && pwd)"
 [ -d "$DEV" ] || die "设备目录不存在: $2"
 
 for f in dts/rk3568-hinlink-h68k.dts \
-	packages/r8125/Makefile \
+	packages/r8125/patches/120-add-LED-configuration-from-OF.patch \
 	board.d/01_leds.fragment board.d/02_network.interfaces.fragment \
 	board.d/02_network.macs.fragment image/armv8.mk.fragment \
 	uboot/106-board-rockchip-add-HINLINK-H66K-H68K.patch; do
@@ -51,20 +51,26 @@ has_text 'compatible = "hinlink,h68k"' "$DTS_DIR/rk3568-hinlink-h68k.dts" ||
 	die "DTS 的 compatible 不是 hinlink,h68k，board.d 会匹配不上"
 sub "已放入 rk3568-hinlink-h68k.dts（$(grep -c '' "$DTS_DIR/rk3568-hinlink-h68k.dts") 行）"
 
-# ---------- 2. r8125 驱动 ----------
-step "安装 r8125 驱动 → package/kernel/r8125"
-SRC_PKG="$DEV/packages/r8125"
+# ---------- 2. r8125 驱动的 DT 补丁 ----------
+# 官方 OpenWrt 25.12 已经自带 package/kernel/r8125（9.016.01，含 200- 打印速率补丁），
+# 缺的只是从 DT 读 label / realtek,led-data 这两个补丁（ImmortalWrt 加的）。
+# ★ 不能连 Makefile 一起覆盖：版本相同，但会把官方的 200- 补丁和我们的 110- 一起打，
+#   同一个改动应用两次，patch 直接失败（2026-12-04 实编译踩过）。
+step "补充 r8125 的 DT 补丁 → package/kernel/r8125/patches"
 DST_PKG="package/kernel/r8125"
-require_dir "$SRC_PKG" "device 目录里没有 packages/r8125"
-ensure_dir "$DST_PKG"
-cp -f "$SRC_PKG/Makefile" "$DST_PKG/" || die "拷贝 r8125 Makefile 失败"
+require_file "$DST_PKG/Makefile" \
+	"官方树里没有 package/kernel/r8125 —— 这版 OpenWrt 不满足前提"
 ensure_dir "$DST_PKG/patches"
-cp -f "$SRC_PKG"/patches/*.patch "$DST_PKG/patches/" ||
-	die "拷贝 r8125 补丁失败"
-# 没装这个包，两颗 RTL8125B 在官方 r8169 下不工作
-has_text 'KernelPackage/r8125' "$DST_PKG/Makefile" ||
-	die "r8125 Makefile 内容不对"
-sub "已放入 $(ls "$DST_PKG/patches" | wc -l) 个补丁（LED / 网口名来自 DT）"
+cp -f "$DEV/packages/r8125/patches/120-add-LED-configuration-from-OF.patch" \
+	"$DST_PKG/patches/" || die "拷贝 120 LED 补丁失败"
+cp -f "$DEV/packages/r8125/patches/130-add-devname-configuration-from-OF.patch" \
+	"$DST_PKG/patches/" || die "拷贝 130 网口名补丁失败"
+# 官方包自己带的 200- 打印速率补丁必须还在，且不能出现重复的 110-
+[ -f "$DST_PKG/patches/200-r8125-print-link-speed-and-duplex-mode.patch" ] ||
+	die "官方 r8125 的 200- 补丁不见了，源码树版本不对？"
+[ ! -f "$DST_PKG/patches/110-r8125-print-link-speed-and-duplex-mode.patch" ] ||
+	die "出现重复的 110- 补丁，会与官方 200- 冲突"
+sub "已补充 2 个 DT 补丁（label / realtek,led-data），保留官方 200-"
 
 # ---------- 3. armv8.mk 设备定义 ----------
 step "追加设备定义 → target/linux/rockchip/image/armv8.mk"

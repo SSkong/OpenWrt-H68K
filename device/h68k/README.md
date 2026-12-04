@@ -9,7 +9,7 @@ DTB 反编译而来，而不是用上游仓库那份"按文档推演"的 DTS。
 | 本目录 | 安装到 | 说明 |
 |---|---|---|
 | `dts/rk3568-hinlink-h68k.dts` | `target/linux/rockchip/files/arch/arm64/boot/dts/rockchip/` | 实机设备树（完整展开，不 include dtsi） |
-| `packages/r8125/` | `package/kernel/r8125/` | Realtek r8125 9.016.01（官方 OpenWrt 无此包） |
+| `packages/r8125/patches/` | `package/kernel/r8125/patches/` | 两个 DT 补丁（`label` / `realtek,led-data`）；官方包已自带 9.016.01 和 200- 补丁 |
 | `image/armv8.mk.fragment` | 追加到 `target/linux/rockchip/image/armv8.mk` | `Device/hinlink_h68k` |
 | `board.d/01_leds.fragment` | 合并进 `.../board.d/01_leds` | `blue:net → eth3`、`amber:sata` |
 | `board.d/02_network.interfaces.fragment` | 合并进 `.../board.d/02_network` | LAN `eth0 eth1 eth2` / WAN `eth3` |
@@ -40,7 +40,17 @@ DTB 反编译而来，而不是用上游仓库那份"按文档推演"的 DTS。
 ## 为什么必须用 r8125
 
 这批板子的两颗 RTL8125B 在内核自带 `r8169` 下带不起来（实测镜像里 `eth2/eth3` 不出现）。
-Realtek 官方驱动 `r8125` 9.016.01 正常，且支持 DT 的 `label` 固定网口名。
+Realtek 官方驱动 `r8125` 正常。
+
+官方 OpenWrt 25.12 **已经自带** `package/kernel/r8125`（9.016.01，含打印速率的 200- 补丁），
+本目录只补它缺的两个补丁：
+
+- `120-add-LED-configuration-from-OF.patch` —— 读 DT 的 `realtek,led-data`
+- `130-add-devname-configuration-from-OF.patch` —— 读 DT 的 `label`，把网口名钉死成 eth2/eth3
+
+> ⚠️ 不要把 Makefile 一起覆盖。官方和 ImmortalWrt 都是 9.016.01，但补丁编号不同
+> （官方 `200-print-link-speed`，ImmortalWrt `110-print-link-speed`），两份同时存在会把
+> 同一个改动打两遍，`patch` 直接失败。2026-12-04 的真实编译就挂在这里。
 
 `kmod-r8125` 的 `PROVIDES:=@kmod-r8169-any` 意味着**不能同时装 kmod-r8169**；
 设备定义里只写 `kmod-r8125`。
