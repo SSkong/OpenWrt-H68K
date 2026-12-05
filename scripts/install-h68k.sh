@@ -65,7 +65,16 @@ chmod 0755 "$PRE_DIR/79_h68k_grow" || die "设置 79_h68k_grow 可执行位失�
 [ -x "$PRE_DIR/79_h68k_grow" ] || die "79_h68k_grow 不可执行，preinit 不会跑它"
 has_text 'resizepart 2 100%' "$PRE_DIR/79_h68k_grow" ||
 	die "扩容脚本内容不对"
-sub "已放入 79_h68k_grow（preinit，早于 mount_root）"
+has_text 'boot_hook_add preinit_main' "$PRE_DIR/79_h68k_grow" ||
+	die "扩容脚本没有注册到 preinit_main"
+# ★ /etc/preinit 用 ". /lib/preinit/*" 逐个 source，脚本里任何 exit 都会
+#   终止整个 preinit：boot_run_hook 不执行、系统不 pivot、灯亮但无网络。
+#   2026-12-05 的 8debe0e 就是这样把机器刷成半砖的，这里永久设防。
+if sed 's/#.*//' "$PRE_DIR/79_h68k_grow" |
+	grep -qE '(^|[^[:alnum:]_])exit([^[:alnum:]_]|$)'; then
+	die "preinit 脚本里不能出现 exit（/etc/preinit 是 source 它的）"
+fi
+sub "已放入 79_h68k_grow（boot_hook_add preinit_main，早于 mount_root）"
 
 # ---------- 2. r8125 驱动的 DT 补丁 ----------
 # 官方 OpenWrt 25.12 已经自带 package/kernel/r8125（9.016.01，含 200- 打印速率补丁），

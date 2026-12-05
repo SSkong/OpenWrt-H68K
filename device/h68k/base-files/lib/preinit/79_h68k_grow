@@ -1,36 +1,52 @@
 #!/bin/sh
-# H68K：首次开机前把 rootfs 分区（p2）扩到磁盘末尾
+# HINLINK H68K：首次开机前把 rootfs 分区（p2）扩到磁盘末尾
 #
-# 时机：preinit 79，早于 80_mount_root。此时 /overlay 还不存在，
-# fstools 的 rootdisk 驱动会在 squashfs 之后、按「分区剩余空间」新建 f2fs，
-# 所以扩完分区后**同一次开机**就能得到满尺寸 overlay：
-#   - 不需要二次重启（f2fs 一旦挂上就没法在线扩）；
-#   - 不会动任何已有数据（分区只在尾部增长，squashfs 在头部不受影响）。
+# ============================ 注意 ============================
+# /etc/preinit 是这样加载本目录的：
+#     for pi_source_file in /lib/preinit/*; do . $pi_source_file; done
+# 也就是**被 source**，而不是单独执行。因此脚本里的任何 exit 都会终止
+# 整个 preinit 进程：boot_run_hook 不再执行，系统永远不会 pivot 到
+# rootfs —— 表现为「指示灯亮、拿不到 IP、无 SSH、无 overlay」，只能重刷。
+# （2026-12-05 的 8debe0e 就是这样把机器刷成半砖的。）
 #
-# 幂等：分区已在末尾时 free <= 0，直接退出；parted 失败也忽略，
-# 最坏情况只是 overlay 保持原大小，不会影响启动。
+# 所以这里：逻辑全部包在函数里、提前返回一律用 return，通过
+# boot_hook_add 注册到 preinit_main，绝不出现顶层 exit。
+#
+# 执行时机：preinit_main，早于 80_mount_root（文件名 79 保证先注册
+# 先执行）。此时 devtmpfs 已挂载、overlay 尚未创建；扩完分区后
+# fstools 的 rootdisk 会按新分区大小在 squashfs 之后新建 f2fs，
+# 同一次开机就能拿到满尺寸 overlay，不需要二次重启。
+#
+# 幂等：分区已到磁盘末尾（余量不足 64 MiB）直接返回；parted 缺失或
+# 失败也只是静默返回，最坏情况是 overlay 保持镜像里的大小，不影响启动。
+# ============================================================
 
-[ -b /dev/mmcblk0 ] || exit 0
-[ -b /dev/mmcblk0p2 ] || exit 0
-[ -x /sbin/parted ] || exit 0
+h68k_grow_rootfs() {
+	# 设备节点可能还没出现（devtmpfs 挂载时机因内核而异）
+	[ -b /dev/mmcblk0 ] || return 0
+	[ -b /dev/mmcblk0p2 ] || return 0
+	[ -x /sbin/parted ] || return 0
 
-disk=$(cat /sys/class/block/mmcblk0/size 2>/dev/null)
-start=$(cat /sys/class/block/mmcblk0p2/start 2>/dev/null)
-size=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
+	local disk start size free after
+	disk=$(cat /sys/class/block/mmcblk0/size 2>/dev/null)
+	start=$(cat /sys/class/block/mmcblk0p2/start 2>/dev/null)
+	size=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
 
-# 有完整的 sysfs 信息时先算剩余空间，省掉每轮启动都跑 parted
-if [ -n "$disk" ] && [ -n "$start" ] && [ -n "$size" ]; then
-	free=$((disk - start - size))
-	# 小于 64 MiB 视为已扩到底，不再折腾
-	[ "$free" -gt 131072 ] || exit 0
-fi
+	if [ -n "$disk" ] && [ -n "$start" ] && [ -n "$size" ]; then
+		free=$((disk - start - size))
+		# 131072 扇区 = 64 MiB，留一点余量避免对齐误差导致误判
+		[ "$free" -gt 131072 ] || return 0
+	fi
 
-/sbin/parted -s /dev/mmcblk0 resizepart 2 100% >/dev/null 2>&1
+	/sbin/parted -s /dev/mmcblk0 resizepart 2 100% >/dev/null 2>&1
 
-after=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
-if [ -n "$size" ] && [ -n "$after" ] && [ "$size" != "$after" ]; then
-	echo "h68k: rootfs partition grown ${size} -> ${after} sectors (free ${free:-?})" \
-		> /dev/kmsg 2>/dev/null
-fi
+	after=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
+	if [ -n "$size" ] && [ -n "$after" ] && [ "$size" != "$after" ]; then
+		echo "h68k: rootfs partition grown ${size} -> ${after} sectors" \
+			> /dev/kmsg 2>/dev/null
+	fi
 
-exit 0
+	return 0
+}
+
+boot_hook_add preinit_main h68k_grow_rootfs

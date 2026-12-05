@@ -69,26 +69,53 @@ Realtek 官方驱动 `r8125` 正常。
 
 ## 首次开机自动扩容
 
-`base-files/lib/preinit/79_h68k_grow` 会被装到
+两道保险，互为兜底：
+
+**① 镜像根分区就是 8G**（`config/h68k.config` 的 `CONFIG_TARGET_ROOTFS_PARTSIZE=8192`）。
+刷完开箱即可用，不依赖任何脚本。
+
+**② preinit 脚本再把 p2 扩到磁盘末尾**（这台 eMMC 是 29G，所以最终 overlay ≈ 28G）：
+
+`base-files/lib/preinit/79_h68k_grow` 被装到
 `target/linux/rockchip/armv8/base-files/lib/preinit/`，随镜像进 squashfs，
-在 **preinit 79** 执行——比 `80_mount_root` 早一步。
+注册到 `preinit_main`，早于 `80_mount_root` 执行。此时 `/overlay` 还不存在，
+扩完分区 fstools 会按新分区大小在 squashfs 之后新建 f2fs，**同一次开机生效**，
+不需要二次重启。
 
-为什么必须放在这里：overlay 是 f2fs，一旦挂上就没法在线扩容（`resize.f2fs`
-只接受未挂载/只读挂载）。而在 preinit 79 时 `/overlay` 还不存在，脚本用
-`parted` 把 p2 扩到磁盘末尾，随后 fstools 的 `rootdisk` 驱动会按**新分区大小**
-在 squashfs 之后新建 f2fs：
+### ⚠️ 写 preinit 脚本的铁律：不能用 exit
 
+`/etc/preinit` 是这样加载这个目录的：
+
+```sh
+for pi_source_file in /lib/preinit/*; do
+	. $pi_source_file
+done
 ```
-p2 尾部增长（squashfs 不动）→ fstools 建 f2fs 到分区末尾 → 同一次开机生效
+
+是 **source**，不是执行。所以脚本里任何 `exit` 都会终止整个 preinit 进程：
+`boot_run_hook` 不再执行、系统永远不会 pivot 到 rootfs，表现为
+**指示灯亮、拿不到 IP、SSH 和 LuCI 全都不通**，只能重刷救砖。
+
+2026-12-05 的 `8debe0e` 就是第一行写了 `[ -b /dev/mmcblk0 ] || exit 0`，
+把机器刷成了这个状态。现在的写法是：
+
+```sh
+h68k_grow_rootfs() {
+	[ -b /dev/mmcblk0 ] || return 0
+	...
+	return 0
+}
+boot_hook_add preinit_main h68k_grow_rootfs
 ```
 
-因此不需要二次重启、也不会动已有数据。约束：
+`install-h68k.sh` 里有对应的静态断言：脚本必须含 `boot_hook_add preinit_main`，
+且去掉注释后不允许出现 `exit`，否则安装阶段直接报错。
 
-- 分区已在末尾（`free <= 64 MiB`）时直接跳过，幂等；
-- 已有 overlay 的老系统即使分区有空间也不会自动长大（f2fs 尺寸固定），
-  这种情况只能重刷镜像；
-- 依赖 `parted`（设备定义里已加进 `DEVICE_PACKAGES`），缺了脚本就静默退出，
-  最坏结果只是 overlay 保持 1G，不影响启动。
+### 约束
+
+- 分区已在末尾（余量 < 64 MiB）时直接返回，幂等；
+- `parted` 缺失或失败只静默返回，最坏情况是 overlay 保持 8G，不影响启动；
+- 已有 overlay 的老系统不会被改大（f2fs 尺寸写死），要享受扩容需重刷镜像。
 
 ## 怎么更新这份 DTS
 
