@@ -32,6 +32,20 @@ find "$SRC" -maxdepth 1 -type f \( -name '*.bin' -o -name '*.fip' \) \
 # 已装包清单
 find "$SRC" -maxdepth 1 -type f -name '*.manifest' -exec cp -f {} "$OUT/" \;
 
+# U-Boot loader —— 只用于救砖，不进正常刷机流程：
+#   idbloader.img        maskrom 下给 rkdeveloptool db 当 loader 用（DDR init + SPL）
+#   u-boot-rockchip.bin  idbloader + u-boot.itb，可直接 dd 到 eMMC 的 LBA 64
+# 这两个文件 OpenWrt 不会装进 bin/targets，只在 build_dir 的 u-boot 源码目录里，
+# 所以单独捞一次。2026-12-05 刷机成半砖时就是因为手上没有 loader，只能拆机。
+for name in idbloader.img u-boot-rockchip.bin; do
+	f=$(find "$WIN/build_dir" -maxdepth 5 -type f -name "$name" 2>/dev/null | head -1)
+	if [ -n "$f" ]; then
+		cp -f "$f" "$OUT/$name" && sub "loader: $name（$(du -h "$f" | cut -f1)）"
+	else
+		warn "未找到 $name（救砖时要自备 loader）"
+	fi
+done
+
 cd "$OUT" || die "进不去 $OUT"
 [ -n "$(ls -A)" ] || die "未找到任何固件产物（$SRC）"
 ls -lh
