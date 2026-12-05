@@ -95,6 +95,11 @@ clone_all() {
 	clone_pkg luci-app-natmapt         muink/luci-app-natmapt                 master
 	clone_pkg stuntman                 muink/openwrt-stuntman                 master   # stuntman-client/-server
 
+	# --- 容器引擎 ---
+	# kiri：monorepo，子目录 kiri/ 与 luci-app-kiri/ 各是一个包，整个仓克隆即可。
+	# 引擎是 Rust（PKG_BUILD_DEPENDS:=rust/host），首轮会把 rust 宿主工具链一起编出来。
+	clone_pkg kiri-openwrt             SSkong/kiri-openwrt                   main     # kiri + luci-app-kiri
+
 	# --- 系统 / 运维 / 磁盘 ---
 	clone_pkg corestatus               Arthur97172/luci-app-corestatus        main
 	clone_pkg fileassistant            Arthur97172/luci-app-fileassistant     main
@@ -193,6 +198,28 @@ patch_vendor() {
 		sub "fchomo: gm v0.26.0 / minify v2.24.25 已钉死，不再查询 GitHub API"
 	else
 		warn "fchomo: 未找到 $FCHOMO_PREP，跳过版本钉死"
+	fi
+
+	# ---------- kiri：rust 宿主工具链的 CI 兼容修正 ----------
+	# kiri 用 PKG_BUILD_DEPENDS:=rust/host，会拉起 feeds/packages/lang/rust。
+	# 25.12 的 rust Makefile 默认 --set=llvm.download-ci-llvm=true：在 CI 环境里
+	# bootstrap 会去下载「CI 专用」的预编译 LLVM，而 release tarball 并没有这份产物，
+	# 结果是 panic 或 404。上游 kiri 的 CI 也是把它改成 false（LLVM 源码编）。
+	RUST_MK="feeds/packages/lang/rust/Makefile"
+	if [ -f "$RUST_MK" ]; then
+		if has_text 'download-ci-llvm=false' "$RUST_MK"; then
+			sub "rust: download-ci-llvm 已是 false"
+		elif has_text 'download-ci-llvm=true' "$RUST_MK"; then
+			sed -i 's/--set=llvm.download-ci-llvm=true/--set=llvm.download-ci-llvm=false/' "$RUST_MK" ||
+				die "rust: 改写 $RUST_MK 失败"
+			has_text 'download-ci-llvm=false' "$RUST_MK" ||
+				die "rust: 改写后仍是 true（$RUST_MK）"
+			sub "rust: download-ci-llvm 已改为 false（避免 CI 环境下去下载不存在的 LLVM）"
+		else
+			warn "rust: $RUST_MK 里找不到 download-ci-llvm 开关，LLVM 可能从源码编，耗时会长"
+		fi
+	else
+		warn "rust: 找不到 $RUST_MK（packages feed 没装？kiri 会编译失败）"
 	fi
 }
 

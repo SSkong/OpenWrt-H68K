@@ -62,6 +62,12 @@ resources() {
 	tail -10 "$USAGE_LOG" 2>/dev/null || true
 }
 
+# rust 的 bootstrap 对 CI 环境变量敏感（kiri 依赖 rust/host）：检测到 CI/GITHUB_ACTIONS
+# 就按「CI 构建」走，去下载 release tarball 里并不存在的预编译 LLVM，直接 panic。
+# 这里在编译进程的环境里去掉这几个变量；本脚本自身不依赖它们。
+unset CI GITHUB_ACTIONS GITHUB_WORKFLOW GITHUB_RUN_ID GITHUB_RUN_NUMBER \
+	GITHUB_SHA GITHUB_REPOSITORY GITHUB_REF GITHUB_EVENT_NAME 2>/dev/null || true
+
 heartbeat_start
 
 # 给编译自身加 timeout，而不是等 GitHub 的 job-level timeout 强杀：

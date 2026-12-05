@@ -11,7 +11,7 @@
 - H68K 设备适配：`device/h68k/`，由 `scripts/install-h68k.sh` 拷贝并合并进源码树；
   设备树取自 lee'sonaa/h68k-build 2022 版固件的运行时 DTB（实机验证可用），
   2.5G 用原样引入的 `r8125` 包，**不维护任何自研补丁**
-- **38 个第三方源**，清单见 `scripts/fetch-packages.sh`，启用项见 `config/base.config` 第三节
+- **39 个第三方源**，清单见 `scripts/fetch-packages.sh`，启用项见 `config/base.config` 第三节
 - dae/daed 需要 BPF 宿主工具链（workflow 已配置）与内核 BTF 选项
 
 > **互斥提醒**：三套主题（aurora / argon / shadcn）会同时装进镜像，运行时只启用一套；
@@ -93,7 +93,7 @@ Actions → **Build OpenWrt** → **Run workflow**：
 
 ```bash
 bash scripts/doctor.sh                                   # 静态自检，不需要源码树
-bash scripts/fetch-packages.sh openwrt                   # 克隆 38 个第三方包
+bash scripts/fetch-packages.sh openwrt                   # 克隆 39 个第三方包
 bash scripts/patch-fullcone.sh openwrt patches/fullcone  # fullcone 补丁
 bash scripts/install-h68k.sh openwrt device/h68k         # 安装 H68K 适配（拷贝+合并）
 bash scripts/setup-device.sh openwrt h68k
@@ -110,4 +110,4 @@ bash scripts/collect-artifacts.sh openwrt h68k rockchip/armv8 out
 
 ## 与原仓库的关系
 
-`scripts/`、`patches/fullcone/`、`config/base.config` 与三个 workflow 派生自原仓库的 `d952f27` 提交。先清空第三方包，再按用户点名的清单重新引入 38 个源（含此前验证过的目录名、子模块与 ccache 修正），并恢复 dae/daed 需要的 BPF 配置；fullcone 补丁与官方源基础配置保持不变；H68K 设备补丁已弃用全部自研补丁，改为按实机固件（lee'sonaa/h68k-build 2022 版）的运行时设备树 + 原样引入的 r8125 驱动。设备专属部分只保留本设备的 `config/h68k.config` 与 `device/h68k/`（DTS、r8125 包、board.d/mk 片段，安装时合并）。以后改公共脚本或补丁，记得同步到另外两个仓库。
+`scripts/`、`patches/fullcone/`、`config/base.config` 与三个 workflow 派生自原仓库的 `d952f27` 提交。先清空第三方包，再按用户点名的清单重新引入 39 个源（含此前验证过的目录名、子模块与 ccache 修正），并恢复 dae/daed 需要的 BPF 配置；fullcone 补丁与官方源基础配置保持不变；H68K 设备补丁已弃用全部自研补丁，改为按实机固件（lee'sonaa/h68k-build 2022 版）的运行时设备树 + 原样引入的 r8125 驱动。设备专属部分只保留本设备的 `config/h68k.config` 与 `device/h68k/`（DTS、r8125 包、board.d/mk 片段，安装时合并）。以后改公共脚本或补丁，记得同步到另外两个仓库。
