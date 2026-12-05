@@ -67,6 +67,29 @@ Realtek 官方驱动 `r8125` 正常。
 
 想改成常亮就把 `ucidef_set_led_heartbeat` 换成 `ucidef_set_led_default "status" "STATUS" "amber:sata" 1`。
 
+## 首次开机自动扩容
+
+`base-files/lib/preinit/79_h68k_grow` 会被装到
+`target/linux/rockchip/armv8/base-files/lib/preinit/`，随镜像进 squashfs，
+在 **preinit 79** 执行——比 `80_mount_root` 早一步。
+
+为什么必须放在这里：overlay 是 f2fs，一旦挂上就没法在线扩容（`resize.f2fs`
+只接受未挂载/只读挂载）。而在 preinit 79 时 `/overlay` 还不存在，脚本用
+`parted` 把 p2 扩到磁盘末尾，随后 fstools 的 `rootdisk` 驱动会按**新分区大小**
+在 squashfs 之后新建 f2fs：
+
+```
+p2 尾部增长（squashfs 不动）→ fstools 建 f2fs 到分区末尾 → 同一次开机生效
+```
+
+因此不需要二次重启、也不会动已有数据。约束：
+
+- 分区已在末尾（`free <= 64 MiB`）时直接跳过，幂等；
+- 已有 overlay 的老系统即使分区有空间也不会自动长大（f2fs 尺寸固定），
+  这种情况只能重刷镜像；
+- 依赖 `parted`（设备定义里已加进 `DEVICE_PACKAGES`），缺了脚本就静默退出，
+  最坏结果只是 overlay 保持 1G，不影响启动。
+
 ## 怎么更新这份 DTS
 
 在设备上（需要 `dtc`）：

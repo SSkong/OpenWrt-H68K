@@ -1,0 +1,36 @@
+#!/bin/sh
+# H68K：首次开机前把 rootfs 分区（p2）扩到磁盘末尾
+#
+# 时机：preinit 79，早于 80_mount_root。此时 /overlay 还不存在，
+# fstools 的 rootdisk 驱动会在 squashfs 之后、按「分区剩余空间」新建 f2fs，
+# 所以扩完分区后**同一次开机**就能得到满尺寸 overlay：
+#   - 不需要二次重启（f2fs 一旦挂上就没法在线扩）；
+#   - 不会动任何已有数据（分区只在尾部增长，squashfs 在头部不受影响）。
+#
+# 幂等：分区已在末尾时 free <= 0，直接退出；parted 失败也忽略，
+# 最坏情况只是 overlay 保持原大小，不会影响启动。
+
+[ -b /dev/mmcblk0 ] || exit 0
+[ -b /dev/mmcblk0p2 ] || exit 0
+[ -x /sbin/parted ] || exit 0
+
+disk=$(cat /sys/class/block/mmcblk0/size 2>/dev/null)
+start=$(cat /sys/class/block/mmcblk0p2/start 2>/dev/null)
+size=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
+
+# 有完整的 sysfs 信息时先算剩余空间，省掉每轮启动都跑 parted
+if [ -n "$disk" ] && [ -n "$start" ] && [ -n "$size" ]; then
+	free=$((disk - start - size))
+	# 小于 64 MiB 视为已扩到底，不再折腾
+	[ "$free" -gt 131072 ] || exit 0
+fi
+
+/sbin/parted -s /dev/mmcblk0 resizepart 2 100% >/dev/null 2>&1
+
+after=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null)
+if [ -n "$size" ] && [ -n "$after" ] && [ "$size" != "$after" ]; then
+	echo "h68k: rootfs partition grown ${size} -> ${after} sectors (free ${free:-?})" \
+		> /dev/kmsg 2>/dev/null
+fi
+
+exit 0

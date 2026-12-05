@@ -6,10 +6,11 @@
 #   不要用内核自带的 r8169 —— 这批板子上它带不起来两颗 8125。
 # ★ 网口：LAN = eth0 eth1 eth2（千兆×2 + 2.5G×1），WAN = eth3（第二颗 2.5G）。
 # ★ DTS 里 sata0 是 okay（SATA 版）；USB3 host0 关闭，host1 打开。
+# ★ parted 是给 preinit 的 79_h68k_grow 用的（首次开机把 p2 扩到磁盘末尾）。
 define Device/hinlink_h6xk_base
   $(Device/rk3568)
   DEVICE_VENDOR := HINLINK
-  DEVICE_PACKAGES := kmod-r8125 wpad-basic-mbedtls
+  DEVICE_PACKAGES := kmod-r8125 parted wpad-basic-mbedtls
 endef
 
 define Device/hinlink_h68k

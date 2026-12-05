@@ -29,6 +29,7 @@ DEV="$(cd "$2" && pwd)"
 [ -d "$DEV" ] || die "设备目录不存在: $2"
 
 for f in dts/rk3568-hinlink-h68k.dts \
+	base-files/lib/preinit/79_h68k_grow \
 	packages/r8125/patches/120-add-LED-configuration-from-OF.patch \
 	board.d/01_leds.fragment board.d/02_network.interfaces.fragment \
 	board.d/02_network.macs.fragment image/armv8.mk.fragment \
@@ -50,6 +51,21 @@ fi
 has_text 'compatible = "hinlink,h68k"' "$DTS_DIR/rk3568-hinlink-h68k.dts" ||
 	die "DTS 的 compatible 不是 hinlink,h68k，board.d 会匹配不上"
 sub "已放入 rk3568-hinlink-h68k.dts（$(grep -c '' "$DTS_DIR/rk3568-hinlink-h68k.dts") 行）"
+
+# ---------- 1.5 首次开机扩容脚本 ----------
+# 放在 target 的 base-files 里（会进 squashfs），preinit 阶段 79 执行，
+# 早于 80_mount_root —— 那时 /overlay 还没建，扩完分区 fstools 会直接按新
+# 分区大小格式化 f2fs，一次开机到位，不需要二次重启。
+step "安装首次开机扩容脚本 → armv8/base-files/lib/preinit"
+PRE_DIR="target/linux/rockchip/armv8/base-files/lib/preinit"
+ensure_dir "$PRE_DIR"
+cp -f "$DEV/base-files/lib/preinit/79_h68k_grow" "$PRE_DIR/" ||
+	die "拷贝 79_h68k_grow 失败"
+chmod 0755 "$PRE_DIR/79_h68k_grow" || die "设置 79_h68k_grow 可执行位失败"
+[ -x "$PRE_DIR/79_h68k_grow" ] || die "79_h68k_grow 不可执行，preinit 不会跑它"
+has_text 'resizepart 2 100%' "$PRE_DIR/79_h68k_grow" ||
+	die "扩容脚本内容不对"
+sub "已放入 79_h68k_grow（preinit，早于 mount_root）"
 
 # ---------- 2. r8125 驱动的 DT 补丁 ----------
 # 官方 OpenWrt 25.12 已经自带 package/kernel/r8125（9.016.01，含 200- 打印速率补丁），
