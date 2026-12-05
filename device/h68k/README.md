@@ -67,55 +67,26 @@ Realtek 官方驱动 `r8125` 正常。
 
 想改成常亮就把 `ucidef_set_led_heartbeat` 换成 `ucidef_set_led_default "status" "STATUS" "amber:sata" 1`。
 
-## 首次开机自动扩容
+## 分区与 overlay
 
-两道保险，互为兜底：
+镜像根分区固定 **1G**（`CONFIG_TARGET_ROOTFS_PARTSIZE=1024`）：
+p1 32M kernel，p2 是 squashfs + 尾部 f2fs overlay，刷完 `/overlay` 约 860M。
 
-**① 镜像根分区就是 8G**（`config/h68k.config` 的 `CONFIG_TARGET_ROOTFS_PARTSIZE=8192`）。
-刷完开箱即可用，不依赖任何脚本。
-
-**② preinit 脚本再把 p2 扩到磁盘末尾**（这台 eMMC 是 29G，所以最终 overlay ≈ 28G）：
-
-`base-files/lib/preinit/79_h68k_grow` 被装到
-`target/linux/rockchip/armv8/base-files/lib/preinit/`，随镜像进 squashfs，
-注册到 `preinit_main`，早于 `80_mount_root` 执行。此时 `/overlay` 还不存在，
-扩完分区 fstools 会按新分区大小在 squashfs 之后新建 f2fs，**同一次开机生效**，
-不需要二次重启。
-
-### ⚠️ 写 preinit 脚本的铁律：不能用 exit
-
-`/etc/preinit` 是这样加载这个目录的：
+**不做任何自动扩容**。29G 的 eMMC 里剩下约 28G 未分配，需要时手工处理：
 
 ```sh
-for pi_source_file in /lib/preinit/*; do
-	. $pi_source_file
-done
+parted -s /dev/mmcblk0 resizepart 2 100%
+reboot                       # 让 fstools 按新分区重建 loop
+resize.f2fs /dev/loop0       # 仅当 f2fs 未挂载/只读挂载；在线挂载会被拒绝
 ```
 
-是 **source**，不是执行。所以脚本里任何 `exit` 都会终止整个 preinit 进程：
-`boot_run_hook` 不再执行、系统永远不会 pivot 到 rootfs，表现为
-**指示灯亮、拿不到 IP、SSH 和 LuCI 全都不通**，只能重刷救砖。
+在线扩容 f2fs 通常不成立（`resize.f2fs` 只接受未挂载或只读挂载），
+想少折腾就在构建时直接调大 `CONFIG_TARGET_ROOTFS_PARTSIZE`。
 
-2026-12-05 的 `8debe0e` 就是第一行写了 `[ -b /dev/mmcblk0 ] || exit 0`，
-把机器刷成了这个状态。现在的写法是：
-
-```sh
-h68k_grow_rootfs() {
-	[ -b /dev/mmcblk0 ] || return 0
-	...
-	return 0
-}
-boot_hook_add preinit_main h68k_grow_rootfs
-```
-
-`install-h68k.sh` 里有对应的静态断言：脚本必须含 `boot_hook_add preinit_main`，
-且去掉注释后不允许出现 `exit`，否则安装阶段直接报错。
-
-### 约束
-
-- 分区已在末尾（余量 < 64 MiB）时直接返回，幂等；
-- `parted` 缺失或失败只静默返回，最坏情况是 overlay 保持 8G，不影响启动；
-- 已有 overlay 的老系统不会被改大（f2fs 尺寸写死），要享受扩容需重刷镜像。
+> 历史教训：曾经用 `lib/preinit/79_h68k_grow` 在 preinit 阶段 `parted` 扩分区。
+> 但 `/etc/preinit` 是用 `. /lib/preinit/*` **source** 这些脚本的，脚本里任何
+> `exit` 都会终止整个 preinit，系统不 pivot、没网络、没 SSH，只能重刷。
+> 该方案已整体移除，这里只记录结论，不要再往 `/lib/preinit/` 里放带 `exit` 的脚本。
 
 ## 怎么更新这份 DTS
 
