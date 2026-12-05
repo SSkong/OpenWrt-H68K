@@ -11,7 +11,7 @@ DTB 反编译而来，而不是用上游仓库那份"按文档推演"的 DTS。
 | `dts/rk3568-hinlink-h68k.dts` | `target/linux/rockchip/files/arch/arm64/boot/dts/rockchip/` | 实机设备树（完整展开，不 include dtsi） |
 | `packages/r8125/patches/` | `package/kernel/r8125/patches/` | 两个 DT 补丁（`label` / `realtek,led-data`）；官方包已自带 9.016.01 和 200- 补丁 |
 | `image/armv8.mk.fragment` | 追加到 `target/linux/rockchip/image/armv8.mk` | `Device/hinlink_h68k` |
-| `board.d/01_leds.fragment` | 合并进 `.../board.d/01_leds` | `blue:net → eth3`、`amber:sata` |
+| `board.d/01_leds.fragment` | 合并进 `.../board.d/01_leds` | `blue:net → eth3`（WAN）、`amber:sata` 作系统状态灯（heartbeat） |
 | `board.d/02_network.interfaces.fragment` | 合并进 `.../board.d/02_network` | LAN `eth0 eth1 eth2` / WAN `eth3` |
 | `board.d/02_network.macs.fragment` | 同上（`rockchip_setup_macs`） | LAN 取 eMMC CID，WAN = LAN+1 |
 | `uboot/106-…H66K-H68K.patch` | `package/boot/uboot-rockchip/patches/` | 上游 U-Boot 板级支持 |
@@ -54,6 +54,18 @@ Realtek 官方驱动 `r8125` 正常。
 
 `kmod-r8125` 的 `PROVIDES:=@kmod-r8169-any` 意味着**不能同时装 kmod-r8169**；
 设备定义里只写 `kmod-r8125`。
+
+
+### LED 说明
+
+- `blue:net`：WAN 指示灯，netdev trigger 绑 `eth3`，支持 link/tx/rx 与 2500M 速率位；
+- `amber:sata`：**系统状态灯**，heartbeat（心跳）。原名带 sata，但内核 6.12 没有
+  `disk-activity` 触发器（OpenWrt 也没有对应 kmod），且本机未接 SATA 盘，
+  当磁盘灯用没有意义，故改为状态指示；
+- `green:work`：DTS 里是 OpenWrt 的 `led-boot/failsafe/running/upgrade` 别名目标，
+  由系统按状态驱动，不额外配置。
+
+想改成常亮就把 `ucidef_set_led_heartbeat` 换成 `ucidef_set_led_default "status" "STATUS" "amber:sata" 1`。
 
 ## 怎么更新这份 DTS
 
