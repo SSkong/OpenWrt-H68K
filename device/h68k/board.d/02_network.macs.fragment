@@ -1,0 +1,4 @@
+	hinlink,h68k)
+		lan_mac=$(macaddr_generate_from_mmc_cid mmcblk0)
+		wan_mac=$(macaddr_add "$lan_mac" 1)
+		;;
