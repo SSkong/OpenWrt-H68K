@@ -1,0 +1,8 @@
+[
+  {
+    "name": "h68k",
+    "label": "H68K",
+    "target": "rockchip/armv8",
+    "profile": "hinlink_h68k"
+  }
+]

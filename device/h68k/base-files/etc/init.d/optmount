@@ -1,0 +1,128 @@
+#!/bin/sh /etc/rc.common
+# HINLINK H68K：把 eMMC 剩余空间做成 /opt（ext4），首次开机自动完成
+#
+# ============================ 为什么是 init.d ============================
+# 这里绝对不能放 /lib/preinit：那个目录是被 ". /lib/preinit/*" 逐个 source 的，
+# 脚本里任何 exit 都会终止整个 preinit 进程（系统不 pivot、没网络、没 SSH，
+# 只能重刷）。2026-12-05 就是这么刷坏一台机器的。
+# init.d 的 start() 由 rc.common 单独调用，出错最多是这个服务没起来，
+# 不会影响系统启动 —— 这个区别是选 init.d 的唯一原因。
+# ========================================================================
+#
+# 三种情况，都不破坏已有数据：
+#   1. /opt 已挂载              → 什么都不做
+#   2. p3 已存在且有文件系统     → 只挂载
+#   3. p3 不存在但磁盘有剩余     → 建分区 → mkfs.ext4 → 挂载 → 写 fstab
+#
+# 已存在的分区不会被重新格式化；只有当分区在但 blkid 不是 ext4 时才会 mkfs
+# （刚切换到 ext4 时，原来 f2fs 的分区会被格掉一次，之后不再动）。
+#
+# 幂等：开机跑多少次结果都一样。
+
+START=99
+
+TAG=optmount
+DEV=/dev/mmcblk0
+PART=${DEV}p3
+
+log() { logger -t "$TAG" "$*"; }
+
+# p3 的起始扇区 = p2 的 start + size，这样不管镜像里 p2 是 1G 还是别的都能对上
+p3_start_sector() {
+	local s z
+	s=$(cat /sys/class/block/mmcblk0p2/start 2>/dev/null) || return 1
+	z=$(cat /sys/class/block/mmcblk0p2/size 2>/dev/null) || return 1
+	[ -n "$s" ] && [ -n "$z" ] || return 1
+	echo $((s + z))
+}
+
+fs_type() { blkid -s TYPE -o value "$1" 2>/dev/null; }
+
+# 等分区设备节点出现。parted 改完分区表会 ioctl(BLKRRPART)，但 p2 正被
+# overlay 挂着，这一步可能返回 EBUSY，节点就得靠 uevent + mdev 补上。
+wait_part() {
+	local i=0
+	while [ $i -lt 8 ]; do
+		[ -b "$PART" ] && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	partprobe "$DEV" 2>/dev/null
+	i=0
+	while [ $i -lt 5 ]; do
+		[ -b "$PART" ] && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
+create_partition() {
+	local start disk free
+	start=$(p3_start_sector) || { log "读不到 p2 的位置，跳过"; return 1; }
+	disk=$(cat /sys/class/block/mmcblk0/size 2>/dev/null) || return 1
+	[ -n "$disk" ] || return 1
+	free=$((disk - start))
+	# 小于 100 MiB 就不折腾（204800 扇区）
+	[ "$free" -gt 204800 ] || { log "剩余空间不足，跳过（${free} 扇区）"; return 1; }
+
+	log "创建 p3：起始 ${start}s，剩余 $((free / 2048)) MiB"
+	parted -s "$DEV" mkpart primary "${start}s" 100% || {
+		log "parted 建分区失败"; return 1; }
+
+	wait_part || { log "分区已建但节点未出现，下次开机重试"; return 1; }
+	return 0
+}
+
+make_fs() {
+	[ -b "$PART" ] || return 1
+	# 已经是 ext4 就不动它（sysupgrade 后重建分区时靠这条保住数据）
+	[ "$(fs_type "$PART")" = "ext4" ] && return 0
+	log "格式化 $PART（ext4，原有 $(fs_type "$PART" 2>/dev/null || echo 未知) 会被清除）"
+	# -F 强制（分区设备非整盘）、-m 0 不给 root 留 5%（28G 的 5% 就是 1.4G）
+	mkfs.ext4 -F -L opt -m 0 "$PART" >/dev/null 2>&1 || {
+		log "mkfs.ext4 失败"; return 1; }
+	return 0
+}
+
+write_fstab() {
+	local uuid
+	uuid=$(blkid -s UUID -o value "$PART" 2>/dev/null)
+	[ -n "$uuid" ] || return 0
+	uci -q delete fstab.opt 2>/dev/null
+	uci set fstab.opt=mount
+	uci set fstab.opt.target='/opt'
+	uci set fstab.opt.uuid="$uuid"
+	uci set fstab.opt.fstype='ext4'
+	uci set fstab.opt.enabled='1'
+	uci set fstab.opt.enabled_fsck='0'
+	# 挂载选项必须写进 fstab：开机是 S11fstab 先挂，脚本那句 -o ... 根本轮不到执行
+	# （脚本检测到已挂载就退出了）。
+	# discard：ext4 不像 f2fs 自带 GC，不 TRIM 的话 eMMC 写入放大很厉害。
+	uci set fstab.opt.options='noatime,discard'
+	uci commit fstab
+	log "fstab 已记录 /opt（uuid=$uuid）"
+}
+
+start() {
+	[ -b "$DEV" ] || return 0
+
+	# 已经挂上了就什么都不做
+	grep -q " /opt " /proc/mounts && return 0
+
+	if [ ! -b "$PART" ]; then
+		create_partition || return 0
+	fi
+
+	make_fs || return 0
+
+	mkdir -p /opt
+	# noatime：不值得为 atime 写盘；discard：让 eMMC 及时回收（ext4 没有 f2fs 的 GC）
+	mount -t ext4 -o noatime,discard "$PART" /opt 2>/dev/null || { log "挂载失败"; return 0; }
+
+	local size
+	size=$(df -h /opt 2>/dev/null | awk 'NR==2{print $2}')
+	log "已挂载 $PART → /opt（$size）"
+
+	write_fstab
+}

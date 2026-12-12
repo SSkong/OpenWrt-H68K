@@ -1,0 +1,22 @@
+# ---- HINLINK OPC-H68K（2022 批次，4 网口）----
+# 适配来源：lee'sonaa/h68k-build 2022 版固件的**运行时设备树**（见 device/h68k/dts）。
+# 硬件：2×GMAC（PHY 为 YT8531，不是 RTL8211F）+ 2×RTL8125B。
+# ★ 2.5G 用 Realtek 官方 r8125 驱动：官方 OpenWrt 树里没有这个包，
+#   由 device/h68k/packages/r8125 提供（装到 package/kernel/r8125）。
+#   不要用内核自带的 r8169 —— 这批板子上它带不起来两颗 8125。
+# ★ 网口：LAN = eth0 eth1 eth2（千兆×2 + 2.5G×1），WAN = eth3（第二颗 2.5G）。
+# ★ DTS 里 sata0 是 okay（SATA 版）；USB3 host0 关闭，host1 打开。
+define Device/hinlink_h6xk_base
+  $(Device/rk3568)
+  DEVICE_VENDOR := HINLINK
+  DEVICE_PACKAGES := kmod-r8125 wpad-basic-mbedtls
+endef
+
+define Device/hinlink_h68k
+  $(Device/hinlink_h6xk_base)
+  DEVICE_MODEL := OPC-H68K (2022, 4-port)
+  DEVICE_DTS := rk3568-hinlink-h68k
+  UBOOT_DEVICE_NAME := hinlink-h68k-rk3568
+  DEVICE_PACKAGES += kmod-mt7921e
+endef
+TARGET_DEVICES += hinlink_h68k
